@@ -56,10 +56,12 @@
                 <span id="scanBtnText">Activar Escáner de Cámara</span>
             </button>
 
+            <!-- Visor Cámara -->
             <div id="qrScannerContainer" class="hidden overflow-hidden rounded-xl border-2 border-emerald-500">
                 <div id="reader" class="w-full bg-black"></div>
             </div>
 
+            <!-- Resultado de la Validación -->
             <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1 animate-fade-in"></div>
         </div>
 
@@ -90,7 +92,9 @@
                 <span class="text-xs text-emerald-400 font-bold" id="passengerCountText">0 / 14 Abordados</span>
             </div>
 
-            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1"></div>
+            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1">
+                <!-- Se puebla dinámicamente -->
+            </div>
         </div>
 
     </div>
@@ -200,10 +204,23 @@
             if (!isScanning) {
                 container.classList.remove('hidden');
                 btnText.innerText = "Detener Escáner";
-                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode = new Html5Qrcode("reader", {
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                });
                 html5QrCode.start(
                     { facingMode: "environment" },
-                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    {
+                        fps: 25,
+                        qrbox: { width: 260, height: 260 },
+                        aspectRatio: 1.0,
+                        disableFlip: false,
+                        videoConstraints: {
+                            facingMode: "environment",
+                            focusMode: "continuous",
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    },
                     onScanSuccess,
                     onScanFailure
                 ).catch(err => {
@@ -239,6 +256,13 @@
         }
 
         async function onScanSuccess(decodedText) {
+            if (isScanning && html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    document.getElementById('qrScannerContainer').classList.add('hidden');
+                    document.getElementById('scanBtnText').innerText = "Activar Escáner de Cámara";
+                    isScanning = false;
+                }).catch(() => {});
+            }
             const resDiv = document.getElementById('scanResult');
             resDiv.classList.remove('hidden');
 
