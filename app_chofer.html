@@ -56,12 +56,10 @@
                 <span id="scanBtnText">Activar Escáner de Cámara</span>
             </button>
 
-            <!-- Visor Cámara -->
             <div id="qrScannerContainer" class="hidden overflow-hidden rounded-xl border-2 border-emerald-500">
                 <div id="reader" class="w-full bg-black"></div>
             </div>
 
-            <!-- Resultado de la Validación -->
             <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1 animate-fade-in"></div>
         </div>
 
@@ -92,9 +90,7 @@
                 <span class="text-xs text-emerald-400 font-bold" id="passengerCountText">0 / 14 Abordados</span>
             </div>
 
-            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1">
-                <!-- Se puebla dinámicamente -->
-            </div>
+            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1"></div>
         </div>
 
     </div>
@@ -266,36 +262,59 @@
             const resDiv = document.getElementById('scanResult');
             resDiv.classList.remove('hidden');
 
+            let codigo = decodedText.trim();
+            let pasajeroNombre = '';
+            let asientoNum = '';
+            let bajadaLugar = '';
+
             try {
-                const data = JSON.parse(decodedText);
-                if (!isDemoMode && data.codigo) {
-                    await fetch(`${API_BASE}/api/abordar`, {
+                const parsed = JSON.parse(decodedText);
+                codigo = parsed.codigo || codigo;
+                pasajeroNombre = parsed.pasajero || '';
+                asientoNum = parsed.asiento || '';
+                bajadaLugar = parsed.bajada || '';
+            } catch (_) {}
+
+            if (!isDemoMode && codigo) {
+                try {
+                    const resp = await fetch(`${API_BASE}/api/abordar`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ codigo: data.codigo })
+                        body: JSON.stringify({ codigo })
                     });
+                    const resData = await resp.json();
                     await loadPassengers();
-                } else {
-                    let passenger = currentPassengers.find(p => p.asiento == data.asiento);
-                    if (passenger) passenger.estado = "ABORDADO";
-                    renderManifest();
+                    const match = currentPassengers.find(p => p.codigo === codigo);
+                    if (match) {
+                        pasajeroNombre = match.nombre;
+                        asientoNum = match.asiento;
+                        bajadaLugar = match.bajada;
+                    }
+                    if (!resp.ok || !resData.ok) {
+                        resDiv.className = "p-4 rounded-xl border border-red-500 bg-red-500/10 text-red-300 space-y-1";
+                        resDiv.innerHTML = `<p class="font-black text-sm text-red-400">❌ BOLETO NO VÁLIDO</p><p class="text-xs">${resData.error || codigo}</p>`;
+                        return;
+                    }
+                } catch (err) {}
+            } else {
+                let passenger = currentPassengers.find(p => p.codigo === codigo || p.asiento == asientoNum);
+                if (passenger) {
+                    passenger.estado = "ABORDADO";
+                    pasajeroNombre = passenger.nombre;
+                    asientoNum = passenger.asiento;
+                    bajadaLugar = passenger.bajada;
                 }
-
-                resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
-                resDiv.innerHTML = `
-                    <p class="font-black text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
-                    <p class="text-xs"><b>Código:</b> ${data.codigo}</p>
-                    <p class="text-xs"><b>Pasajero:</b> ${data.pasajero}</p>
-                    <p class="text-xs"><b>Asiento:</b> #${data.asiento} | <b>Bajada:</b> ${data.bajada}</p>
-                    <p class="text-[10px] text-emerald-400/80 mt-1">Estatus marcado como ABORDADO en Supabase y Panel de Dueños.</p>
-                `;
-            } catch (e) {
-                resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
-                resDiv.innerHTML = `
-                    <p class="font-black text-sm text-emerald-400">✅ CÓDIGO LEÍDO CON ÉXITO</p>
-                    <p class="text-xs font-mono">${decodedText}</p>
-                `;
+                renderManifest();
             }
+
+            resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
+            resDiv.innerHTML = `
+                <p class="font-black text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
+                <p class="text-xs"><b>Código:</b> ${codigo}</p>
+                ${pasajeroNombre ? `<p class="text-xs"><b>Pasajero:</b> ${pasajeroNombre}</p>` : ''}
+                ${asientoNum ? `<p class="text-xs"><b>Asiento:</b> #${asientoNum} | <b>Bajada:</b> ${bajadaLugar}</p>` : ''}
+                <p class="text-[10px] text-emerald-400/80 mt-1">Estatus marcado como ABORDADO en Supabase y Panel de Dueños.</p>
+            `;
         }
 
         function onScanFailure(error) {}
