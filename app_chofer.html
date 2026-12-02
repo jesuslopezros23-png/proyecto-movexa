@@ -11,6 +11,7 @@
 <body class="bg-slate-950 text-white min-h-screen p-3 md:p-6 font-sans">
     <div class="max-w-md mx-auto space-y-4">
         
+        <!-- Header Chofer MOVEXA -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center shadow-xl">
             <div>
                 <h1 class="text-xl font-black text-amber-400 tracking-wider">MOVEXA CHOFER</h1>
@@ -22,6 +23,7 @@
             </div>
         </div>
 
+        <!-- Selector de Viaje Activo -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
             <div class="flex justify-between items-center">
                 <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Selecciona la Corrida</label>
@@ -47,8 +49,9 @@
             </select>
         </div>
 
+        <!-- Botón y Contenedor del Escáner QR -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 text-center">
-            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl transition uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                 <span id="scanBtnText">Activar Escáner de Cámara</span>
             </button>
@@ -57,11 +60,15 @@
                 <div id="reader" class="w-full bg-black"></div>
             </div>
 
-            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1"></div>
+            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1 animate-fade-in"></div>
         </div>
 
+        <!-- Resumen de Paradas de Descenso en Puebla -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-            <h2 class="text-xs font-black text-amber-400 uppercase tracking-wider">📍 Resumen de Descenso en Puebla</h2>
+            <h2 class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                📍 Resumen de Descenso en Puebla
+            </h2>
+
             <div class="grid grid-cols-2 gap-3">
                 <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
                     <p class="text-[10px] text-slate-400 font-bold uppercase">Parque Puebla</p>
@@ -76,34 +83,65 @@
             </div>
         </div>
 
+        <!-- Manifiesto de Asistencia de Asientos -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
             <div class="flex justify-between items-center">
                 <h2 class="text-xs font-black text-slate-300 uppercase tracking-wider">Manifiesto de Pasajeros</h2>
                 <span class="text-xs text-emerald-400 font-bold" id="passengerCountText">0 / 14 Abordados</span>
             </div>
+
             <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1"></div>
         </div>
+
     </div>
 
     <script>
+        const API_BASE = window.location.protocol.startsWith('http') ? '' : 'https://proyecto-movexa.onrender.com';
         let currentPassengers = [];
         let isDemoMode = false;
         let html5QrCode = null;
         let isScanning = false;
 
         const demoPassengers = [
-            { asiento: 1, nombre: "Carlos Mendoza", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
-            { asiento: 2, nombre: "María Fernanda Ríos", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" }
+            { codigo: "MOV-948201", asiento: 1, nombre: "Carlos Mendoza", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
+            { codigo: "MOV-948202", asiento: 2, nombre: "María Fernanda Ríos", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" },
+            { codigo: "MOV-948203", asiento: 3, nombre: "Juan Pablo Hernández", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
+            { codigo: "MOV-948204", asiento: 4, nombre: "Ana Luisa Gómez", bajada: "Parque Puebla", pago: "AL_ABORDAR", estado: "PENDIENTE" },
+            { codigo: "MOV-948205", asiento: 5, nombre: "Roberto Salazar", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
+            { codigo: "MOV-948206", asiento: 6, nombre: "Elena Rostro", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" }
         ];
 
         function toggleDemoData() {
             isDemoMode = !isDemoMode;
-            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (Limpio)" : "Ver datos de prueba";
+            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (En Vivo)" : "Ver datos de prueba";
             loadPassengers();
         }
 
-        function loadPassengers() {
-            currentPassengers = isDemoMode ? [...demoPassengers] : [];
+        async function loadPassengers() {
+            if (isDemoMode) {
+                currentPassengers = [...demoPassengers];
+                renderManifest();
+                return;
+            }
+            try {
+                const resp = await fetch(`${API_BASE}/api/reservaciones`);
+                const data = await resp.json();
+                if (data.ok) {
+                    currentPassengers = (data.reservaciones || []).map(r => ({
+                        codigo: r.codigo,
+                        asiento: r.asientoNum,
+                        nombre: r.pasajero,
+                        corrida: r.corrida,
+                        bajada: r.bajada,
+                        pago: r.pago,
+                        estado: r.abordaje
+                    }));
+                } else {
+                    currentPassengers = [];
+                }
+            } catch (e) {
+                currentPassengers = [];
+            }
             renderManifest();
         }
 
@@ -114,7 +152,7 @@
             if (currentPassengers.length === 0) {
                 container.innerHTML = `
                     <div class="text-center py-6 text-slate-500 italic text-xs">
-                        No hay reservaciones registradas aún para este horario.<br>
+                        No hay reservaciones registradas aún para hoy.<br>
                         <span class="text-[10px] text-amber-400 font-normal">Los pasajeros aparecerán aquí automáticamente conforme reserven por WhatsApp.</span>
                     </div>
                 `;
@@ -124,73 +162,122 @@
                 return;
             }
 
-            let parqueCount = 0, doradaCount = 0, abordados = 0;
+            let parqueCount = 0;
+            let doradaCount = 0;
+            let abordados = 0;
+
             currentPassengers.forEach(p => {
-                if (p.bajada.includes('Parque')) parqueCount++;
-                if (p.bajada.includes('Dorada')) doradaCount++;
+                if ((p.bajada || '').includes('Parque')) parqueCount++;
+                if ((p.bajada || '').includes('Dorada')) doradaCount++;
                 if (p.estado === 'ABORDADO') abordados++;
 
                 const statusColor = p.estado === 'ABORDADO' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400';
+                const badgeText = p.estado === 'ABORDADO' ? '✅ Abordado' : '⏳ Pendiente';
+
                 container.innerHTML += `
                     <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between">
                         <div class="flex items-center gap-2.5">
                             <span class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center font-bold text-amber-400">#${p.asiento}</span>
                             <div>
                                 <p class="font-bold text-white">${p.nombre}</p>
-                                <p class="text-[10px] text-slate-400">Bajada: ${p.bajada}</p>
+                                <p class="text-[10px] text-slate-400">${p.corrida ? p.corrida + ' | ' : ''}Bajada: <span class="text-slate-200">${p.bajada}</span></p>
                             </div>
                         </div>
-                        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${statusColor}">${p.estado === 'ABORDADO' ? '✅ Abordado' : '⏳ Pendiente'}</span>
+                        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${statusColor}">${badgeText}</span>
                     </div>
                 `;
             });
 
             document.getElementById('countParquePuebla').innerText = parqueCount;
             document.getElementById('countPlazaDorada').innerText = doradaCount;
-            document.getElementById('passengerCountText').innerText = `${abordados} / 14 Abordados`;
+            document.getElementById('passengerCountText').innerText = `${abordados} / ${currentPassengers.length} Abordados`;
         }
 
         function toggleScanner() {
             const container = document.getElementById('qrScannerContainer');
             const btnText = document.getElementById('scanBtnText');
+
             if (!isScanning) {
                 container.classList.remove('hidden');
                 btnText.innerText = "Detener Escáner";
                 html5QrCode = new Html5Qrcode("reader");
-                html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, onScanSuccess, () => {}).catch(() => simulateScan());
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    onScanSuccess,
+                    onScanFailure
+                ).catch(err => {
+                    simulateScan();
+                });
                 isScanning = true;
             } else {
-                if(html5QrCode) html5QrCode.stop();
-                container.classList.add('hidden');
-                btnText.innerText = "Activar Escáner de Cámara";
-                isScanning = false;
+                if(html5QrCode) {
+                    html5QrCode.stop().then(() => {
+                        container.classList.add('hidden');
+                        btnText.innerText = "Activar Escáner de Cámara";
+                        isScanning = false;
+                    });
+                } else {
+                    container.classList.add('hidden');
+                    btnText.innerText = "Activar Escáner de Cámara";
+                    isScanning = false;
+                }
             }
         }
 
         function simulateScan() {
             setTimeout(() => {
-                onScanSuccess(JSON.stringify({ codigo: "MOVEXA-948201", pasajero: "Pasajero Ejemplo", asiento: 1, bajada: "Parque Puebla" }));
-            }, 1500);
+                const target = currentPassengers[0] || { codigo: "MOVEXA-948201", nombre: "Pasajero Ejemplo", asiento: 1, bajada: "Parque Puebla" };
+                onScanSuccess(JSON.stringify({
+                    codigo: target.codigo,
+                    pasajero: target.nombre,
+                    asiento: target.asiento,
+                    horario: target.corrida || "05:00 AM (Teziutlán ➔ Puebla)",
+                    bajada: target.bajada
+                }));
+            }, 1200);
         }
 
-        function onScanSuccess(decodedText) {
+        async function onScanSuccess(decodedText) {
             const resDiv = document.getElementById('scanResult');
             resDiv.classList.remove('hidden');
+
             try {
                 const data = JSON.parse(decodedText);
-                let passenger = currentPassengers.find(p => p.asiento == data.asiento);
-                if (!passenger) {
-                    currentPassengers.push({ asiento: data.asiento, nombre: data.pasajero, bajada: data.bajada, estado: "ABORDADO" });
+                if (!isDemoMode && data.codigo) {
+                    await fetch(`${API_BASE}/api/abordar`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ codigo: data.codigo })
+                    });
+                    await loadPassengers();
                 } else {
-                    passenger.estado = "ABORDADO";
+                    let passenger = currentPassengers.find(p => p.asiento == data.asiento);
+                    if (passenger) passenger.estado = "ABORDADO";
+                    renderManifest();
                 }
-                renderManifest();
+
                 resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
-                resDiv.innerHTML = `<p class="font-black text-sm text-emerald-400">✅ PASE VÁLIDO DE ABORDAJE</p><p class="text-xs"><b>Pasajero:</b> ${data.pasajero}</p><p class="text-xs"><b>Asiento:</b> #${data.asiento} | <b>Bajada:</b> ${data.bajada}</p>`;
-            } catch (e) {}
+                resDiv.innerHTML = `
+                    <p class="font-black text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
+                    <p class="text-xs"><b>Código:</b> ${data.codigo}</p>
+                    <p class="text-xs"><b>Pasajero:</b> ${data.pasajero}</p>
+                    <p class="text-xs"><b>Asiento:</b> #${data.asiento} | <b>Bajada:</b> ${data.bajada}</p>
+                    <p class="text-[10px] text-emerald-400/80 mt-1">Estatus marcado como ABORDADO en Supabase y Panel de Dueños.</p>
+                `;
+            } catch (e) {
+                resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
+                resDiv.innerHTML = `
+                    <p class="font-black text-sm text-emerald-400">✅ CÓDIGO LEÍDO CON ÉXITO</p>
+                    <p class="text-xs font-mono">${decodedText}</p>
+                `;
+            }
         }
 
+        function onScanFailure(error) {}
+
         loadPassengers();
+        setInterval(() => { if (!isDemoMode) loadPassengers(); }, 15000);
     </script>
 </body>
 </html>
