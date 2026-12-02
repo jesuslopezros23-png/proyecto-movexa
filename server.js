@@ -17,7 +17,7 @@ app.use(express.static(__dirname));
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return res.sendStatus(200);
     next();
 });
@@ -85,7 +85,6 @@ async function getOrCreateViaje(scheduleCode, fecha) {
     const info = CORRIDA_MAP[scheduleCode];
     if (!info) throw new Error(`Corrida inválida: ${scheduleCode}`);
 
-    // 1. Buscar corrida_id en Supabase
     const corrResp = await axios.get(
         `${SUPABASE_BASE}/rest/v1/corridas?origen=eq.${encodeURIComponent(info.origen)}&destino=eq.${encodeURIComponent(info.destino)}&hora_salida=eq.${encodeURIComponent(info.hora)}&select=id`,
         { headers: supaHeaders() }
@@ -100,14 +99,12 @@ async function getOrCreateViaje(scheduleCode, fecha) {
         corridaId = insCorr.data[0].id;
     }
 
-    // 2. Buscar o crear viaje_diario para esa fecha
     const viajeResp = await axios.get(
         `${SUPABASE_BASE}/rest/v1/viajes_diarios?corrida_id=eq.${corridaId}&fecha=eq.${fecha}&select=id,unidad_id`,
         { headers: supaHeaders() }
     );
     if (viajeResp.data?.[0]) return viajeResp.data[0];
 
-    // Verificar unidad_id válida en Supabase
     let unidadId = info.unidadId;
     const uResp = await axios.get(`${SUPABASE_BASE}/rest/v1/unidades?select=id&order=id.asc`, { headers: supaHeaders() });
     const unidades = uResp.data || [];
@@ -156,7 +153,6 @@ app.post('/api/reservar', async (req, res) => {
         const viaje = await getOrCreateViaje(corrida, fechaViaje);
         const telLimpio = formatMexicanPhone(telefono || '') || ('SIN-TEL-' + Date.now());
 
-        // Buscar o crear pasajero
         let pasajeroId = null;
         if (telefono) {
             const pResp = await axios.get(
@@ -185,7 +181,6 @@ app.post('/api/reservar', async (req, res) => {
         const stopName = stopChoice === 2 ? 'Plaza Dorada' : 'Parque Puebla';
         const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
 
-        // Buscar parada_descenso_id real en Supabase por nombre
         let realStopId = null;
         try {
             const pStop = await axios.get(
@@ -195,15 +190,6 @@ app.post('/api/reservar', async (req, res) => {
             realStopId = pStop.data?.[0]?.id || null;
         } catch (_) {}
 
-        const qrPayload = JSON.stringify({
-            codigo: codigoReserva,
-            pasajero: nombre.trim(),
-            asiento: Number(asiento),
-            horario: corridaInfo.label,
-            bajada: stopName
-        });
-
-        // Insertar reservación en Supabase
         try {
             await axios.post(
                 `${SUPABASE_BASE}/rest/v1/reservaciones`,
@@ -228,13 +214,12 @@ app.post('/api/reservar', async (req, res) => {
             return res.status(500).json({ ok: false, error: `Error de base de datos: ${errData?.message || dbErr.message}` });
         }
 
-        const qrDataUrl = await QRCode.toDataURL(qrPayload, { width: 220, margin: 2 });
+        const qrDataUrl = await QRCode.toDataURL(codigoReserva, { width: 240, margin: 2 });
 
         if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
-            sendTextMessage(
-                telLimpio,
-                `🎫 *¡Reservación Confirmada - MOVEXA!*\n\n• *Código:* ${codigoReserva}\n• *Pasajero:* ${nombre.trim()}\n• *Corrida:* ${corridaInfo.label}\n• *Asiento:* #${asiento}\n• *Bajada:* ${stopName}\n• *Total:* ${TARIFA_BOLETO}\n\nGuarda la captura de tu código QR para abordar.`
-            ).catch(() => {});
+            const qrImageUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(codigoReserva)}`;
+            const caption = `🎫 *¡Reservación Confirmada - MOVEXA!*\n\n• *Código:* ${codigoReserva}\n• *Pasajero:* ${nombre.trim()}\n• *Corrida:* ${corridaInfo.label}\n• *Asiento:* #${asiento}\n• *Bajada:* ${stopName}\n• *Total:* ${TARIFA_BOLETO}\n\nPresenta este código QR al abordar tu camioneta.`;
+            sendImageMessage(telLimpio, qrImageUrl, caption).catch(() => {});
         }
 
         return res.json({
@@ -328,6 +313,40 @@ app.post('/api/abordar', async (req, res) => {
     }
 });
 
+app.delete('/api/reservaciones', async (req, res) => {
+    try {
+        const fecha = req.query.fecha || getTodayMexico();
+        const viajesResp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${fecha}&select=id`,
+            { headers: supaHeaders() }
+        );
+        const viajes = viajesResp.data || [];
+        if (viajes.length > 0) {
+            const ids = viajes.map(v => v.id).join(',');
+            await axios.delete(
+                `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=in.(${ids})`,
+                { headers: supaHeaders() }
+            );
+        }
+        return res.json({ ok: true, message: 'Reservaciones del día eliminadas.' });
+    } catch (err) {
+        console.error('❌ Error en DELETE /api/reservaciones:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'No se pudieron limpiar las reservaciones.' });
+    }
+});
+
+app.get('/api/qr/:codigo', async (req, res) => {
+    try {
+        const codigo = req.params.codigo;
+        const pngBuffer = await QRCode.toBuffer(codigo, { width: 360, margin: 2 });
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.send(pngBuffer);
+    } catch (err) {
+        return res.status(500).send('Error generando QR');
+    }
+});
+
 // =============================================================================
 // WEBHOOK DE WHATSAPP CLOUD API
 // =============================================================================
@@ -398,6 +417,28 @@ app.post('/webhook', async (req, res) => {
         return res.status(500).send('ERROR');
     }
 });
+
+async function sendImageMessage(to, imageUrl, caption) {
+    try {
+        console.log(`📤 Enviando imagen QR a Meta API para ${to}...`);
+        const resp = await axios.post(
+            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
+            {
+                messaging_product: 'whatsapp',
+                to: to,
+                type: 'image',
+                image: {
+                    link: imageUrl,
+                    caption: caption
+                }
+            },
+            { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+        );
+        console.log(`✅ Imagen QR enviada a ${to} exitosamente:`, resp.data);
+    } catch (err) {
+        console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendImageMessage):', err.response?.data || err.message);
+    }
+}
 
 async function sendTextMessage(to, textBody) {
     try {
