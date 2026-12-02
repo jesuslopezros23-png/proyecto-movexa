@@ -95,18 +95,18 @@
                     <select id="scheduleFilter" onchange="filterTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-amber-400 w-full">
                         <option value="ALL">Todas las Corridas del Día</option>
                         <optgroup label="Teziutlán ➔ Puebla">
-                            <option value="TEZ-0500">05:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-0800">08:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-1100">11:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-2000">08:00 PM | Teziutlán ➔ Puebla</option>
+                            <option value="05:00:00">05:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="08:00:00">08:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="11:00:00">11:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="20:00:00">08:00 PM | Teziutlán ➔ Puebla</option>
                         </optgroup>
                         <optgroup label="Puebla ➔ Teziutlán">
-                            <option value="PUE-0500">05:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-0800">08:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-1100">11:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-1400">02:00 PM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-1700">05:00 PM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-2000">08:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="05:00 AM (Puebla">05:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 AM (Puebla">08:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="11:00 AM (Puebla">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="02:00 PM (Puebla">02:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="05:00 PM (Puebla">05:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 PM (Puebla">08:00 PM | Puebla ➔ Teziutlán</option>
                         </optgroup>
                     </select>
                 </div>
@@ -125,9 +125,7 @@
                             <th class="pb-3 px-2">Abordaje</th>
                         </tr>
                     </thead>
-                    <tbody id="manifestTableBody" class="divide-y divide-slate-800/50 text-slate-200">
-                        <!-- Se puebla dinámicamente -->
-                    </tbody>
+                    <tbody id="manifestTableBody" class="divide-y divide-slate-800/50 text-slate-200"></tbody>
                 </table>
             </div>
         </div>
@@ -135,25 +133,35 @@
     </div>
 
     <script>
+        const API_BASE = window.location.protocol.startsWith('http') ? '' : 'https://proyecto-movexa.onrender.com';
         let isDemoMode = false;
         let currentReservations = [];
+        let precioBoleto = 200;
 
         const demoReservations = [
-            { codigo: "MOV-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1 (Copiloto)", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO" },
-            { codigo: "MOV-948202", pasajero: "María Fernanda Ríos", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO", abordaje: "ABORDADO" },
-            { codigo: "MOV-948203", pasajero: "Juan Pablo Hernández", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#3", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO" },
-            { codigo: "MOV-948204", pasajero: "Ana Luisa Gómez", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#4", bajada: "Parque Puebla", pago: "AL_ABORDAR", abordaje: "PENDIENTE" }
+            { codigo: "MOV-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1 (Copiloto)", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
+            { codigo: "MOV-948202", pasajero: "María Fernanda Ríos", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
+            { codigo: "MOV-948203", pasajero: "Juan Pablo Hernández", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#3", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
+            { codigo: "MOV-948204", pasajero: "Ana Luisa Gómez", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#4", bajada: "Parque Puebla", pago: "AL_ABORDAR", abordaje: "PENDIENTE", unidadId: 2 },
+            { codigo: "MOV-948205", pasajero: "Roberto Salazar", corrida: "08:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 1 },
+            { codigo: "MOV-948206", pasajero: "Elena Rostro", corrida: "08:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 1 }
         ];
 
-        document.getElementById('datePicker').value = new Date().toISOString().split('T')[0];
+        const todayMx = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+        document.getElementById('datePicker').value = todayMx;
+        document.getElementById('datePicker').addEventListener('change', loadDashboardData);
 
         function toggleDemoData() {
             isDemoMode = !isDemoMode;
-            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (Limpio)" : "Ver datos de prueba";
+            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (En Vivo)" : "Ver datos de prueba";
             loadDashboardData();
         }
 
-        function loadDashboardData() {
+        function formatMXN(val) {
+            return '$' + Number(val).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXN';
+        }
+
+        async function loadDashboardData() {
             if (isDemoMode) {
                 currentReservations = [...demoReservations];
                 document.getElementById('kpiRevenue').innerText = "$18,200.00 MXN";
@@ -163,45 +171,90 @@
                 document.getElementById('kpiOccupancySub').innerText = "Promedio 11.5 asientos / viaje";
                 document.getElementById('kpiTopStop').innerText = "Plaza Dorada";
                 document.getElementById('kpiTopStopSub').innerText = "58% de las solicitudes";
-
                 document.getElementById('u1Revenue').innerText = "$9,600.00 MXN";
                 document.getElementById('u1Passengers').innerText = "48 Pasajeros | 4 Corridas";
                 document.getElementById('u1Occupancy').innerText = "85.7% Ocupación";
-
                 document.getElementById('u2Revenue').innerText = "$8,600.00 MXN";
                 document.getElementById('u2Passengers').innerText = "43 Pasajeros | 4 Corridas";
                 document.getElementById('u2Occupancy').innerText = "76.8% Ocupación";
-            } else {
-                currentReservations = [];
-                document.getElementById('kpiRevenue').innerText = "$0.00 MXN";
-                document.getElementById('kpiRevenueSub').innerText = "Sin ingresos registrados hoy";
-                document.getElementById('kpiPassengers').innerText = "0 pasajes";
-                document.getElementById('kpiOccupancy').innerText = "0.0%";
-                document.getElementById('kpiOccupancySub').innerText = "0 asientos / viaje promedio";
-                document.getElementById('kpiTopStop').innerText = "Sin registros";
-                document.getElementById('kpiTopStopSub').innerText = "0% de las solicitudes";
-
-                document.getElementById('u1Revenue').innerText = "$0.00 MXN";
-                document.getElementById('u1Passengers').innerText = "0 Pasajeros | 0 Corridas";
-                document.getElementById('u1Occupancy').innerText = "0.0% Ocupación";
-
-                document.getElementById('u2Revenue').innerText = "$0.00 MXN";
-                document.getElementById('u2Passengers').innerText = "0 Pasajeros | 0 Corridas";
-                document.getElementById('u2Occupancy').innerText = "0.0% Ocupación";
+                renderTable();
+                return;
             }
 
+            const fecha = document.getElementById('datePicker').value || todayMx;
+            try {
+                const resp = await fetch(`${API_BASE}/api/reservaciones?fecha=${encodeURIComponent(fecha)}`);
+                const data = await resp.json();
+                if (data.ok) {
+                    currentReservations = data.reservaciones || [];
+                    precioBoleto = data.precioBoleto || 200;
+                } else {
+                    currentReservations = [];
+                }
+            } catch (e) {
+                currentReservations = [];
+            }
+
+            updateRealKPIs();
             renderTable();
+        }
+
+        function updateRealKPIs() {
+            const total = currentReservations.length;
+            const totalIngresos = total * precioBoleto;
+            const capacidadDiaria = 140;
+
+            document.getElementById('kpiRevenue').innerText = formatMXN(totalIngresos);
+            document.getElementById('kpiRevenueSub').innerText = total > 0 ? `${total} pasajes x ${formatMXN(precioBoleto)}` : "Sin ingresos registrados hoy";
+            document.getElementById('kpiPassengers').innerText = `${total} pasaje${total === 1 ? '' : 's'}`;
+
+            const occPct = ((total / capacidadDiaria) * 100).toFixed(1);
+            document.getElementById('kpiOccupancy').innerText = `${occPct}%`;
+            document.getElementById('kpiOccupancySub').innerText = total > 0 ? `${total} asientos reservados hoy` : "0 asientos / viaje promedio";
+
+            const stops = {};
+            currentReservations.forEach(r => {
+                stops[r.bajada] = (stops[r.bajada] || 0) + 1;
+            });
+            const topEntry = Object.entries(stops).sort((a, b) => b[1] - a[1])[0];
+            if (topEntry) {
+                const pct = Math.round((topEntry[1] / total) * 100);
+                document.getElementById('kpiTopStop').innerText = topEntry[0];
+                document.getElementById('kpiTopStopSub').innerText = `${pct}% de las solicitudes`;
+            } else {
+                document.getElementById('kpiTopStop').innerText = "Sin registros";
+                document.getElementById('kpiTopStopSub').innerText = "0% de las solicitudes";
+            }
+
+            const u1 = currentReservations.filter(r => r.unidadId === 1);
+            const u2 = currentReservations.filter(r => r.unidadId !== 1);
+            const u1Corridas = new Set(u1.map(r => r.corrida)).size;
+            const u2Corridas = new Set(u2.map(r => r.corrida)).size;
+
+            document.getElementById('u1Revenue').innerText = formatMXN(u1.length * precioBoleto);
+            document.getElementById('u1Passengers').innerText = `${u1.length} Pasajeros | ${u1Corridas} Corridas`;
+            document.getElementById('u1Occupancy').innerText = `${((u1.length / 52) * 100).toFixed(1)}% Ocupación`;
+
+            document.getElementById('u2Revenue').innerText = formatMXN(u2.length * precioBoleto);
+            document.getElementById('u2Passengers').innerText = `${u2.length} Pasajeros | ${u2Corridas} Corridas`;
+            document.getElementById('u2Occupancy').innerText = `${((u2.length / 90) * 100).toFixed(1)}% Ocupación`;
         }
 
         function renderTable() {
             const tbody = document.getElementById('manifestTableBody');
             tbody.innerHTML = '';
 
-            if (currentReservations.length === 0) {
+            const filterElem = document.getElementById('scheduleFilter');
+            const filterVal = filterElem ? filterElem.value : 'ALL';
+            const filtered = filterVal === 'ALL'
+                ? currentReservations
+                : currentReservations.filter(r => r.corrida.includes(filterVal) || r.horaSalida === filterVal);
+
+            if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="7" class="text-center py-8 text-slate-500 italic">
-                            No hay reservaciones registradas para el filtro seleccionado.<br>
+                            No hay reservaciones registradas para el filtro o fecha seleccionada.<br>
                             <span class="text-[10px] text-amber-400 font-normal">Los pasajes vendidos desde WhatsApp aparecerán aquí automáticamente en tiempo real.</span>
                         </td>
                     </tr>
@@ -209,9 +262,13 @@
                 return;
             }
 
-            currentReservations.forEach(r => {
-                const pagoBadge = r.pago === 'PAGADO' ? '<span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-bold border border-emerald-500/20">PAGADO</span>' : '<span class="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold border border-amber-500/20">AL ABORDAR</span>';
-                const abordajeBadge = r.abordaje === 'ABORDADO' ? '<span class="text-emerald-400 font-bold">✅ Abordado</span>' : '<span class="text-slate-400">⏳ Pendiente</span>';
+            filtered.forEach(r => {
+                const pagoBadge = r.pago === 'PAGADO'
+                    ? '<span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-bold border border-emerald-500/20">PAGADO</span>'
+                    : '<span class="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold border border-amber-500/20">PENDIENTE</span>';
+                const abordajeBadge = r.abordaje === 'ABORDADO'
+                    ? '<span class="text-emerald-400 font-bold">✅ Abordado</span>'
+                    : '<span class="text-slate-400">⏳ Pendiente</span>';
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-800/30 transition">
@@ -232,10 +289,24 @@
         }
 
         function exportReport() {
-            alert("Generando reporte diario oficial de MOVEXA en formato Excel / PDF...");
+            if (currentReservations.length === 0) {
+                alert("No hay reservaciones para exportar en esta fecha.");
+                return;
+            }
+            const headers = "Codigo,Pasajero,Corrida,Asiento,Bajada,Pago,Abordaje\n";
+            const rows = currentReservations.map(r =>
+                `"${r.codigo}","${r.pasajero}","${r.corrida}","${r.asiento}","${r.bajada}","${r.pago}","${r.abordaje}"`
+            ).join("\n");
+            const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `manifiesto_movexa_${document.getElementById('datePicker').value}.csv`;
+            a.click();
         }
 
         loadDashboardData();
+        setInterval(() => { if (!isDemoMode) loadDashboardData(); }, 15000);
     </script>
 </body>
 </html>
