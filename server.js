@@ -107,9 +107,17 @@ async function getOrCreateViaje(scheduleCode, fecha) {
     );
     if (viajeResp.data?.[0]) return viajeResp.data[0];
 
+    // Verificar unidad_id válida en Supabase
+    let unidadId = info.unidadId;
+    const uResp = await axios.get(`${SUPABASE_BASE}/rest/v1/unidades?select=id&order=id.asc`, { headers: supaHeaders() });
+    const unidades = uResp.data || [];
+    if (unidades.length > 0 && !unidades.some(u => u.id === unidadId)) {
+        unidadId = unidades[0].id;
+    }
+
     const insViaje = await axios.post(
         `${SUPABASE_BASE}/rest/v1/viajes_diarios`,
-        { corrida_id: corridaId, unidad_id: info.unidadId, fecha: fecha, estatus: 'PROGRAMADO' },
+        { corrida_id: corridaId, unidad_id: unidadId, fecha: fecha, estatus: 'PROGRAMADO' },
         { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
     );
     return insViaje.data[0];
@@ -119,7 +127,6 @@ async function getOrCreateViaje(scheduleCode, fecha) {
 // ENDPOINTS API PARA WEBVIEW, CHOFER Y PANEL DE DUEÑOS
 // =============================================================================
 
-// 1. Consultar asientos ocupados de una corrida hoy
 app.get('/api/asientos', async (req, res) => {
     try {
         const scheduleCode = req.query.corrida || 'TEZ-PUE-0500';
@@ -138,7 +145,6 @@ app.get('/api/asientos', async (req, res) => {
     }
 });
 
-// 2. Crear reservación real en Supabase y devolver QR en Base64 garantizado
 app.post('/api/reservar', async (req, res) => {
     try {
         const { nombre, telefono, corrida, asiento, paradaId, fecha } = req.body;
@@ -175,9 +181,19 @@ app.post('/api/reservar', async (req, res) => {
         }
 
         const codigoReserva = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
-        const stopId = Number(paradaId) || 1;
-        const stopName = stopId === 2 ? 'Plaza Dorada' : 'Parque Puebla';
+        const stopChoice = Number(paradaId) || 1;
+        const stopName = stopChoice === 2 ? 'Plaza Dorada' : 'Parque Puebla';
         const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
+
+        // Buscar parada_descenso_id real en Supabase por nombre
+        let realStopId = null;
+        try {
+            const pStop = await axios.get(
+                `${SUPABASE_BASE}/rest/v1/paradas?nombre_parada=ilike.*${encodeURIComponent(stopName)}*&select=id`,
+                { headers: supaHeaders() }
+            );
+            realStopId = pStop.data?.[0]?.id || null;
+        } catch (_) {}
 
         const qrPayload = JSON.stringify({
             codigo: codigoReserva,
@@ -196,7 +212,7 @@ app.post('/api/reservar', async (req, res) => {
                     viaje_id: viaje.id,
                     pasajero_id: pasajeroId,
                     numero_asiento: Number(asiento),
-                    parada_descenso_id: stopId,
+                    parada_descenso_id: realStopId,
                     codigo_qr_token: codigoReserva,
                     estatus_pago: 'PENDIENTE',
                     estatus_abordaje: 'NO_ABORDADO'
@@ -204,16 +220,16 @@ app.post('/api/reservar', async (req, res) => {
                 { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
             );
         } catch (dbErr) {
-            if (dbErr.response?.status === 409 || dbErr.response?.data?.code === '23505') {
+            const errData = dbErr.response?.data;
+            console.error('❌ Error Supabase al insertar reservación:', errData || dbErr.message);
+            if (errData?.code === '23505' && (errData?.details || errData?.message || '').includes('numero_asiento')) {
                 return res.status(409).json({ ok: false, error: `El asiento #${asiento} ya acaba de ser apartado. Elige otro.` });
             }
-            throw dbErr;
+            return res.status(500).json({ ok: false, error: `Error de base de datos: ${errData?.message || dbErr.message}` });
         }
 
-        // Generar QR en el servidor como imagen PNG Base64 (100% compatible con cualquier celular)
         const qrDataUrl = await QRCode.toDataURL(qrPayload, { width: 220, margin: 2 });
 
-        // Notificar por WhatsApp si viene el número
         if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
             sendTextMessage(
                 telLimpio,
@@ -235,7 +251,6 @@ app.post('/api/reservar', async (req, res) => {
     }
 });
 
-// 3. Listar reservaciones reales para Panel de Dueños y App de Chofer
 app.get('/api/reservaciones', async (req, res) => {
     try {
         const fecha = req.query.fecha || getTodayMexico();
@@ -292,7 +307,6 @@ app.get('/api/reservaciones', async (req, res) => {
     }
 });
 
-// 4. Marcar abordaje desde la App del Chofer
 app.post('/api/abordar', async (req, res) => {
     try {
         const { codigo } = req.body;
