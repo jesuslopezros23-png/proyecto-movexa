@@ -25,7 +25,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Ruta y Horario de Corrida</label>
-                <select id="scheduleSelect" onchange="renderVehicleLayout()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                <select id="scheduleSelect" onchange="loadOccupiedSeats()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
                     <optgroup label="Teziutlán ➔ Puebla">
                         <option value="TEZ-PUE-0500" data-van="TOYOTA">05:00 AM | Teziutlán ➔ Puebla (Toyota)</option>
                         <option value="TEZ-PUE-0800" data-van="NISSAN">08:00 AM | Teziutlán ➔ Puebla (Nissan)</option>
@@ -102,13 +102,32 @@
     </div>
 
     <script>
+        const API_BASE = window.location.protocol.startsWith('http') ? '' : 'https://proyecto-movexa.onrender.com';
+        const urlParams = new URLSearchParams(window.location.search);
+        const userPhone = urlParams.get('phone') || '';
+        const origenParam = (urlParams.get('origen') || '').toLowerCase();
+
         let selectedSeat = null;
-        
-        // Modo Producción 100% Limpio (Todos los asientos disponibles en VERDE)
-        const occupiedSeatsMap = {
-            'TOYOTA': [],
-            'NISSAN': []
-        };
+        let occupiedSeats = [];
+
+        // Preseleccionar corrida según el botón que tocó el pasajero en WhatsApp
+        if (origenParam.includes('puebla')) {
+            document.getElementById('scheduleSelect').value = 'PUE-TEZ-0500';
+        } else if (origenParam.includes('teziutlan')) {
+            document.getElementById('scheduleSelect').value = 'TEZ-PUE-0500';
+        }
+
+        async function loadOccupiedSeats() {
+            const schedCode = document.getElementById('scheduleSelect').value;
+            try {
+                const resp = await fetch(`${API_BASE}/api/asientos?corrida=${encodeURIComponent(schedCode)}`);
+                const data = await resp.json();
+                occupiedSeats = (data.ok && Array.isArray(data.ocupados)) ? data.ocupados : [];
+            } catch (e) {
+                occupiedSeats = [];
+            }
+            renderVehicleLayout();
+        }
 
         function renderVehicleLayout() {
             selectedSeat = null;
@@ -120,19 +139,15 @@
 
             const container = document.getElementById('vanLayoutContainer');
             const vanBadge = document.getElementById('vanNameBadge');
-
-            const occupied = occupiedSeatsMap[vanType] || [];
+            const occupied = occupiedSeats;
 
             if (vanType === 'NISSAN') {
                 vanBadge.innerText = "Unidad Asignada: Nissan Urvan (13 Pasajeros)";
                 container.innerHTML = `
-                    <!-- Cabina Frontal: Chofer (Izq) | Copiloto #1 (Der) -->
                     <div class="w-full grid grid-cols-2 gap-4 items-center border-b border-slate-800 pb-2.5">
                         <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase text-center border border-slate-700 shadow">Chofer</div>
                         ${renderSeatBtn(1, occupied, "Copiloto #1")}
                     </div>
-
-                    <!-- Fila 2: 2 Asientos a la Izq (#2, #3) + Indicador de Puerta a la Derecha -->
                     <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(2, occupied)}
                         ${renderSeatBtn(3, occupied)}
@@ -140,24 +155,18 @@
                             🚪 Puerta
                         </div>
                     </div>
-
-                    <!-- Fila 3: 2 Asientos Izq (#4, #5) + Pasillo + 1 Asiento Der (#6) -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(4, occupied)}
                         ${renderSeatBtn(5, occupied)}
                         <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
                         ${renderSeatBtn(6, occupied)}
                     </div>
-
-                    <!-- Fila 4: 2 Asientos Izq (#7, #8) + Pasillo + 1 Asiento Der (#9) -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(7, occupied)}
                         ${renderSeatBtn(8, occupied)}
                         <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
                         ${renderSeatBtn(9, occupied)}
                     </div>
-
-                    <!-- Fila 5 (Trastera Completa): 4 Asientos en Fila (#10, #11, #12, #13) -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-800">
                         ${renderSeatBtn(10, occupied)}
                         ${renderSeatBtn(11, occupied)}
@@ -168,37 +177,28 @@
             } else {
                 vanBadge.innerText = "Unidad Asignada: Toyota HiAce (15 Pasajeros)";
                 container.innerHTML = `
-                    <!-- Cabina Frontal: Chofer + Asiento 2 + Asiento 1 -->
                     <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center border-b border-slate-800 pb-2.5">
                         <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase border border-slate-700 shadow">Chofer</div>
                         ${renderSeatBtn(2, occupied)}
                         ${renderSeatBtn(1, occupied)}
                     </div>
-
-                    <!-- Fila 2: 3, 4, 5 -->
                     <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold">
                         ${renderSeatBtn(3, occupied)}
                         ${renderSeatBtn(4, occupied)}
                         ${renderSeatBtn(5, occupied)}
                     </div>
-
-                    <!-- Fila 3: 6, 7, Pasillo, 8 -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
                         ${renderSeatBtn(6, occupied)}
                         ${renderSeatBtn(7, occupied)}
                         <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl">Pasillo</div>
                         ${renderSeatBtn(8, occupied)}
                     </div>
-
-                    <!-- Fila 4: 9, 10, Pasillo, 11 -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
                         ${renderSeatBtn(9, occupied)}
                         ${renderSeatBtn(10, occupied)}
                         <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl">Pasillo</div>
                         ${renderSeatBtn(11, occupied)}
                     </div>
-
-                    <!-- Fila 5: 12, 13, 14, 15 -->
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-800">
                         ${renderSeatBtn(12, occupied)}
                         ${renderSeatBtn(13, occupied)}
@@ -212,7 +212,6 @@
         function renderSeatBtn(num, occupiedList, label) {
             const isOccupied = occupiedList.includes(num);
             const labelText = label || `#${num}`;
-
             if (isOccupied) {
                 return `<button type="button" disabled class="p-2.5 rounded-xl bg-red-600 text-white font-bold opacity-80 cursor-not-allowed border border-red-400 shadow-inner">${labelText}</button>`;
             } else {
@@ -236,43 +235,62 @@
             document.getElementById('selectedSeatLabel').innerText = `Asiento #${num} Seleccionado`;
         }
 
-        function confirmBooking() {
+        async function confirmBooking() {
             const name = document.getElementById('passengerName').value.trim();
             if(!name) { alert('Por favor ingresa tu nombre completo.'); return; }
             if(!selectedSeat) { alert('Por favor selecciona un asiento disponible (en verde).'); return; }
 
             const stopElem = document.getElementById('stopSelect');
-            const stopName = stopElem.options[stopElem.selectedIndex].text;
-            const schedElem = document.getElementById('scheduleSelect');
-            const schedText = schedElem.options[schedElem.selectedIndex].text;
+            const stopId = stopElem.value;
+            const schedCode = document.getElementById('scheduleSelect').value;
 
-            const code = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
-            document.getElementById('qrResult').classList.remove('hidden');
-            document.getElementById('qrcode').innerHTML = '';
+            const btnConfirm = document.querySelector('button[onclick="confirmBooking()"]');
+            const originalText = btnConfirm.innerText;
+            btnConfirm.disabled = true;
+            btnConfirm.innerText = 'Guardando reservación...';
 
-            new QRCode(document.getElementById('qrcode'), {
-                text: JSON.stringify({
-                    codigo: code,
-                    pasajero: name,
-                    asiento: selectedSeat,
-                    horario: schedText,
-                    bajada: stopName
-                }),
-                width: 160,
-                height: 160
-            });
+            try {
+                const resp = await fetch(`${API_BASE}/api/reservar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        nombre: name,
+                        telefono: userPhone,
+                        corrida: schedCode,
+                        asiento: selectedSeat,
+                        paradaId: stopId
+                    })
+                });
+                const data = await resp.json();
 
-            document.getElementById('qrCodeText').innerHTML = `
-                <span class="text-amber-400 text-sm font-bold">Código: ${code}</span><br>
-                <b>Pasajero:</b> ${name}<br>
-                <b>Asiento:</b> #${selectedSeat}<br>
-                <b>Bajada:</b> ${stopName}
-            `;
+                if (!resp.ok || !data.ok) {
+                    alert(data.error || 'No se pudo completar la reservación.');
+                    await loadOccupiedSeats();
+                    return;
+                }
 
-            document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
+                document.getElementById('qrResult').classList.remove('hidden');
+                const qrBox = document.getElementById('qrcode');
+                qrBox.innerHTML = `<img src="${data.qrDataUrl}" alt="Pase QR MOVEXA" class="w-44 h-44 mx-auto block" />`;
+
+                document.getElementById('qrCodeText').innerHTML = `
+                    <span class="text-amber-400 text-sm font-bold">Código: ${data.codigo}</span><br>
+                    <b>Pasajero:</b> ${name}<br>
+                    <b>Asiento:</b> #${data.asiento}<br>
+                    <b>Bajada:</b> ${data.bajada}
+                `;
+
+                document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
+                await loadOccupiedSeats();
+            } catch (err) {
+                alert('Error de conexión con el servidor. Intenta de nuevo en unos segundos.');
+            } finally {
+                btnConfirm.disabled = false;
+                btnConfirm.innerText = originalText;
+            }
         }
 
-        renderVehicleLayout();
+        loadOccupiedSeats();
     </script>
 </body>
 </html>
