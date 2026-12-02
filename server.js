@@ -1,22 +1,38 @@
 /**
- * SERVIDOR WEBHOOK WHATSAPP CLOUD API & BOT DE RESERVACIONES
+ * SERVIDOR WEBHOOK WHATSAPP CLOUD API, API SUPABASE & PANELES EN VIVO
  * Empresa: MOVEXA (Teziutlán ↔ Puebla)
- * Archivo: server.js - Con Botón Interactivo CTA URL y Tarifa $200.00 MXN
+ * Archivo: server.js - Sincronización completa WebView ↔ Supabase ↔ Paneles
  */
 
 require('dotenv').config();
 const express = require('express');
 const axios = require('axios');
+const QRCode = require('qrcode');
 
 const app = express();
 app.use(express.json());
 app.use(express.static(__dirname));
+
+// CORS para permitir pruebas tanto desde onrender.com como desde archivos locales
+app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') return res.sendStatus(200);
+    next();
+});
 
 const PORT = process.env.PORT || 3000;
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'teziutlan_puebla_token_2026';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
 
+const SUPABASE_BASE = (process.env.SUPABASE_URL || 'https://shjhxmnfhvzftiuktprw.supabase.co')
+    .replace(/\/rest\/v1\/?$/, '')
+    .replace(/\/$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_KEY;
+
+const PRECIO_BOLETO = 200.00;
 const TARIFA_BOLETO = "$200.00 MXN";
 const DATOS_PAGO = `
 💳 *DATOS DE PAGO Y DEPÓSITO - MOVEXA*
@@ -29,7 +45,24 @@ const DATOS_PAGO = `
 ⚠️ *Nota:* Dispones de 30 minutos para enviar tu comprobante por este chat.
 `;
 
-// Función para sanear números de teléfono de México (remueve el "1" internacional si viene 521XXXXXXXXXX)
+// Mapa de códigos de corrida de la interfaz hacia (origen, destino, hora, unidad_id)
+const CORRIDA_MAP = {
+    'TEZ-PUE-0500': { origen: 'Teziutlán', destino: 'Puebla', hora: '05:00:00', unidadId: 2, label: '05:00 AM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-0800': { origen: 'Teziutlán', destino: 'Puebla', hora: '08:00:00', unidadId: 1, label: '08:00 AM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-1100': { origen: 'Teziutlán', destino: 'Puebla', hora: '11:00:00', unidadId: 2, label: '11:00 AM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-2000': { origen: 'Teziutlán', destino: 'Puebla', hora: '20:00:00', unidadId: 1, label: '08:00 PM (Teziutlán ➔ Puebla)' },
+    'PUE-TEZ-0500': { origen: 'Puebla', destino: 'Teziutlán', hora: '05:00:00', unidadId: 1, label: '05:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-0800': { origen: 'Puebla', destino: 'Teziutlán', hora: '08:00:00', unidadId: 2, label: '08:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1100': { origen: 'Puebla', destino: 'Teziutlán', hora: '11:00:00', unidadId: 1, label: '11:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1400': { origen: 'Puebla', destino: 'Teziutlán', hora: '14:00:00', unidadId: 2, label: '02:00 PM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1700': { origen: 'Puebla', destino: 'Teziutlán', hora: '17:00:00', unidadId: 1, label: '05:00 PM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-2000': { origen: 'Puebla', destino: 'Teziutlán', hora: '20:00:00', unidadId: 2, label: '08:00 PM (Puebla ➔ Teziutlán)' }
+};
+
+function getTodayMexico() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+}
+
 function formatMexicanPhone(phone) {
     if (!phone) return phone;
     let clean = phone.toString().replace(/[^0-9]/g, '');
@@ -38,6 +71,252 @@ function formatMexicanPhone(phone) {
     }
     return clean;
 }
+
+function supaHeaders(extra = {}) {
+    return {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        ...extra
+    };
+}
+
+async function getOrCreateViaje(scheduleCode, fecha) {
+    const info = CORRIDA_MAP[scheduleCode];
+    if (!info) throw new Error(`Corrida inválida: ${scheduleCode}`);
+
+    // 1. Buscar corrida_id en Supabase
+    const corrResp = await axios.get(
+        `${SUPABASE_BASE}/rest/v1/corridas?origen=eq.${encodeURIComponent(info.origen)}&destino=eq.${encodeURIComponent(info.destino)}&hora_salida=eq.${encodeURIComponent(info.hora)}&select=id`,
+        { headers: supaHeaders() }
+    );
+    let corridaId = corrResp.data?.[0]?.id;
+    if (!corridaId) {
+        const insCorr = await axios.post(
+            `${SUPABASE_BASE}/rest/v1/corridas`,
+            { origen: info.origen, destino: info.destino, hora_salida: info.hora, activa: true },
+            { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+        );
+        corridaId = insCorr.data[0].id;
+    }
+
+    // 2. Buscar o crear viaje_diario para esa fecha
+    const viajeResp = await axios.get(
+        `${SUPABASE_BASE}/rest/v1/viajes_diarios?corrida_id=eq.${corridaId}&fecha=eq.${fecha}&select=id,unidad_id`,
+        { headers: supaHeaders() }
+    );
+    if (viajeResp.data?.[0]) return viajeResp.data[0];
+
+    const insViaje = await axios.post(
+        `${SUPABASE_BASE}/rest/v1/viajes_diarios`,
+        { corrida_id: corridaId, unidad_id: info.unidadId, fecha: fecha, estatus: 'PROGRAMADO' },
+        { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+    );
+    return insViaje.data[0];
+}
+
+// =============================================================================
+// ENDPOINTS API PARA WEBVIEW, CHOFER Y PANEL DE DUEÑOS
+// =============================================================================
+
+// 1. Consultar asientos ocupados de una corrida hoy
+app.get('/api/asientos', async (req, res) => {
+    try {
+        const scheduleCode = req.query.corrida || 'TEZ-PUE-0500';
+        const fecha = req.query.fecha || getTodayMexico();
+        const viaje = await getOrCreateViaje(scheduleCode, fecha);
+
+        const rResp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${viaje.id}&select=numero_asiento,estatus_pago`,
+            { headers: supaHeaders() }
+        );
+        const ocupados = (rResp.data || []).map(r => r.numero_asiento);
+        return res.json({ ok: true, viajeId: viaje.id, ocupados });
+    } catch (err) {
+        console.error('❌ Error en GET /api/asientos:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'No se pudo consultar disponibilidad' });
+    }
+});
+
+// 2. Crear reservación real en Supabase y devolver QR en Base64 garantizado
+app.post('/api/reservar', async (req, res) => {
+    try {
+        const { nombre, telefono, corrida, asiento, paradaId, fecha } = req.body;
+        if (!nombre || !corrida || !asiento) {
+            return res.status(400).json({ ok: false, error: 'Faltan datos obligatorios.' });
+        }
+
+        const fechaViaje = fecha || getTodayMexico();
+        const viaje = await getOrCreateViaje(corrida, fechaViaje);
+        const telLimpio = formatMexicanPhone(telefono || '') || ('SIN-TEL-' + Date.now());
+
+        // Buscar o crear pasajero
+        let pasajeroId = null;
+        if (telefono) {
+            const pResp = await axios.get(
+                `${SUPABASE_BASE}/rest/v1/pasajeros?whatsapp_id=eq.${encodeURIComponent(telLimpio)}&select=id`,
+                { headers: supaHeaders() }
+            );
+            pasajeroId = pResp.data?.[0]?.id;
+        }
+        if (!pasajeroId) {
+            const insPas = await axios.post(
+                `${SUPABASE_BASE}/rest/v1/pasajeros`,
+                { nombre: nombre.trim(), telefono: telLimpio, whatsapp_id: telefono ? telLimpio : null },
+                { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+            );
+            pasajeroId = insPas.data[0].id;
+        } else {
+            await axios.patch(
+                `${SUPABASE_BASE}/rest/v1/pasajeros?id=eq.${pasajeroId}`,
+                { nombre: nombre.trim() },
+                { headers: supaHeaders() }
+            );
+        }
+
+        const codigoReserva = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
+        const stopId = Number(paradaId) || 1;
+        const stopName = stopId === 2 ? 'Plaza Dorada' : 'Parque Puebla';
+        const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
+
+        const qrPayload = JSON.stringify({
+            codigo: codigoReserva,
+            pasajero: nombre.trim(),
+            asiento: Number(asiento),
+            horario: corridaInfo.label,
+            bajada: stopName
+        });
+
+        // Insertar reservación en Supabase
+        try {
+            await axios.post(
+                `${SUPABASE_BASE}/rest/v1/reservaciones`,
+                {
+                    codigo_reserva: codigoReserva,
+                    viaje_id: viaje.id,
+                    pasajero_id: pasajeroId,
+                    numero_asiento: Number(asiento),
+                    parada_descenso_id: stopId,
+                    codigo_qr_token: codigoReserva,
+                    estatus_pago: 'PENDIENTE',
+                    estatus_abordaje: 'NO_ABORDADO'
+                },
+                { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+            );
+        } catch (dbErr) {
+            if (dbErr.response?.status === 409 || dbErr.response?.data?.code === '23505') {
+                return res.status(409).json({ ok: false, error: `El asiento #${asiento} ya acaba de ser apartado. Elige otro.` });
+            }
+            throw dbErr;
+        }
+
+        // Generar QR en el servidor como imagen PNG Base64 (100% compatible con cualquier celular)
+        const qrDataUrl = await QRCode.toDataURL(qrPayload, { width: 220, margin: 2 });
+
+        // Notificar por WhatsApp si viene el número
+        if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+            sendTextMessage(
+                telLimpio,
+                `🎫 *¡Reservación Confirmada - MOVEXA!*\n\n• *Código:* ${codigoReserva}\n• *Pasajero:* ${nombre.trim()}\n• *Corrida:* ${corridaInfo.label}\n• *Asiento:* #${asiento}\n• *Bajada:* ${stopName}\n• *Total:* ${TARIFA_BOLETO}\n\nGuarda la captura de tu código QR para abordar.`
+            ).catch(() => {});
+        }
+
+        return res.json({
+            ok: true,
+            codigo: codigoReserva,
+            qrDataUrl,
+            asiento: Number(asiento),
+            bajada: stopName,
+            horario: corridaInfo.label
+        });
+    } catch (err) {
+        console.error('❌ Error en POST /api/reservar:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'Error al guardar la reservación en Supabase.' });
+    }
+});
+
+// 3. Listar reservaciones reales para Panel de Dueños y App de Chofer
+app.get('/api/reservaciones', async (req, res) => {
+    try {
+        const fecha = req.query.fecha || getTodayMexico();
+        const viajesResp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${fecha}&select=id,unidad_id,corridas(origen,destino,hora_salida)`,
+            { headers: supaHeaders() }
+        );
+        const viajes = viajesResp.data || [];
+        if (viajes.length === 0) {
+            return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: [] });
+        }
+
+        const viajeMap = {};
+        viajes.forEach(v => { viajeMap[v.id] = v; });
+        const ids = viajes.map(v => v.id).join(',');
+
+        const resResp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=in.(${ids})&select=id,codigo_reserva,viaje_id,numero_asiento,estatus_pago,estatus_abordaje,fecha_creacion,pasajeros(nombre,telefono),paradas(nombre_parada)&order=fecha_creacion.desc`,
+            { headers: supaHeaders() }
+        );
+
+        const lista = (resResp.data || []).map(r => {
+            const v = viajeMap[r.viaje_id] || {};
+            const c = v.corridas || {};
+            const horaRaw = c.hora_salida || '00:00:00';
+            const [hh, mm] = horaRaw.split(':');
+            const hNum = parseInt(hh, 10);
+            const ampm = hNum >= 12 ? 'PM' : 'AM';
+            const h12 = String(hNum % 12 || 12).padStart(2, '0');
+            const corridaLabel = `${h12}:${mm} ${ampm} (${c.origen || ''} ➔ ${c.destino || ''})`;
+
+            return {
+                id: r.id,
+                codigo: r.codigo_reserva,
+                pasajero: r.pasajeros?.nombre || 'Pasajero',
+                telefono: r.pasajeros?.telefono || '',
+                corrida: corridaLabel,
+                horaSalida: horaRaw,
+                origen: c.origen,
+                destino: c.destino,
+                unidadId: v.unidad_id || 1,
+                asientoNum: r.numero_asiento,
+                asiento: `#${r.numero_asiento}`,
+                bajada: r.paradas?.nombre_parada || 'Parque Puebla',
+                pago: r.estatus_pago || 'PENDIENTE',
+                abordaje: r.estatus_abordaje === 'ABORDADO' ? 'ABORDADO' : 'PENDIENTE'
+            };
+        });
+
+        return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: lista });
+    } catch (err) {
+        console.error('❌ Error en GET /api/reservaciones:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'Error consultando reservaciones.' });
+    }
+});
+
+// 4. Marcar abordaje desde la App del Chofer
+app.post('/api/abordar', async (req, res) => {
+    try {
+        const { codigo } = req.body;
+        if (!codigo) return res.status(400).json({ ok: false, error: 'Código requerido' });
+
+        const resp = await axios.patch(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=eq.${encodeURIComponent(codigo)}`,
+            { estatus_abordaje: 'ABORDADO', estatus_pago: 'PAGADO' },
+            { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+        );
+
+        if (!resp.data || resp.data.length === 0) {
+            return res.status(404).json({ ok: false, error: `No se encontró el boleto ${codigo}` });
+        }
+        return res.json({ ok: true, reservacion: resp.data[0] });
+    } catch (err) {
+        console.error('❌ Error en POST /api/abordar:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'Error al registrar abordaje.' });
+    }
+});
+
+// =============================================================================
+// WEBHOOK DE WHATSAPP CLOUD API
+// =============================================================================
 
 app.get('/webhook', (req, res) => {
     const mode = req.query['hub.mode'];
