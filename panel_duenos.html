@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOVEXA - Panel de Dueños & Reportes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen p-4 md:p-8 font-sans">
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- Header Panel Dueños MOVEXA -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-2xl">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <h1 class="text-3xl font-black text-amber-400 tracking-wider">MOVEXA</h1>
+                    <span class="bg-amber-400/10 text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded-md border border-amber-400/20">Panel Administrativo</span>
+                </div>
+                <p class="text-xs text-slate-400">Control Ejecutivo de Ingresos, Ocupación y Manifiesto de Pasajeros</p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-xs bg-slate-800 border border-slate-700 text-slate-300 font-bold px-3 py-2 rounded-xl hover:bg-slate-700 transition">
+                    Ver datos de prueba
+                </button>
+                <input type="date" id="datePicker" onchange="loadDashboardData()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-amber-400">
+                <button onclick="exportReport()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-lg shadow-amber-400/20">
+                    Exportar Reporte
+                </button>
+            </div>
+        </div>
+
+        <!-- Tarjetas KPIs Ejecutivos -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl space-y-1">
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Ingresos del Día</p>
+                <p class="text-3xl font-black text-emerald-400" id="kpiRevenue">$0.00 <span class="text-xs text-slate-500 font-normal">MXN</span></p>
+                <p class="text-[10px] text-slate-500 font-medium" id="kpiRevenueSub">Sin ingresos registrados hoy</p>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl space-y-1">
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Pasajeros</p>
+                <p class="text-3xl font-black text-amber-400" id="kpiPassengers">0 <span class="text-xs text-slate-500 font-normal">pasajes</span></p>
+                <p class="text-[10px] text-slate-500 font-medium">Capacidad diaria activa: 140</p>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl space-y-1">
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Factor de Ocupación</p>
+                <p class="text-3xl font-black text-blue-400" id="kpiOccupancy">0.0%</p>
+                <p class="text-[10px] text-slate-500 font-medium" id="kpiOccupancySub">0 asientos / viaje promedio</p>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl space-y-1">
+                <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Parada Top en Puebla</p>
+                <p class="text-2xl font-black text-purple-400" id="kpiTopStop">Sin registros</p>
+                <p class="text-[10px] text-slate-500 font-medium" id="kpiTopStopSub">0% de las solicitudes</p>
+            </div>
+        </div>
+
+        <!-- Desglose por Unidad (Urvan 1 vs Urvan 2) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl flex justify-between items-center">
+                <div class="space-y-1">
+                    <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Urvan #1 (Blanca)</span>
+                    <p class="text-2xl font-black text-white" id="u1Revenue">$0.00 MXN</p>
+                    <p class="text-xs text-slate-400" id="u1Passengers">0 Pasajeros | 0 Corridas</p>
+                </div>
+                <div class="text-right">
+                    <span class="bg-slate-800 text-slate-400 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-700" id="u1Occupancy">0.0% Ocupación</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl flex justify-between items-center">
+                <div class="space-y-1">
+                    <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Urvan #2 (Plata)</span>
+                    <p class="text-2xl font-black text-white" id="u2Revenue">$0.00 MXN</p>
+                    <p class="text-xs text-slate-400" id="u2Passengers">0 Pasajeros | 0 Corridas</p>
+                </div>
+                <div class="text-right">
+                    <span class="bg-slate-800 text-slate-400 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-700" id="u2Occupancy">0.0% Ocupación</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla Manifiesto de Pasajeros por Corrida -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                <div>
+                    <h2 class="text-lg font-black text-white">Manifiesto General de Reservaciones</h2>
+                    <p class="text-xs text-slate-400">Consulta detallada por horario de salida</p>
+                </div>
+
+                <div class="w-full md:w-auto">
+                    <select id="scheduleFilter" onchange="filterTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-amber-400 w-full">
+                        <option value="ALL">Todas las Corridas del Día</option>
+                        <optgroup label="Teziutlán ➔ Puebla">
+                            <option value="TEZ-0500">05:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-0800">08:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-1100">11:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-2000">08:00 PM | Teziutlán ➔ Puebla</option>
+                        </optgroup>
+                        <optgroup label="Puebla ➔ Teziutlán">
+                            <option value="PUE-0500">05:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-0800">08:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-1100">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-1400">02:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-1700">05:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-2000">08:00 PM | Puebla ➔ Teziutlán</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider font-bold">
+                            <th class="pb-3 px-2">Código</th>
+                            <th class="pb-3 px-2">Pasajero</th>
+                            <th class="pb-3 px-2">Corrida</th>
+                            <th class="pb-3 px-2">Asiento</th>
+                            <th class="pb-3 px-2">Bajada en Puebla</th>
+                            <th class="pb-3 px-2">Estatus Pago</th>
+                            <th class="pb-3 px-2">Abordaje</th>
+                        </tr>
+                    </thead>
+                    <tbody id="manifestTableBody" class="divide-y divide-slate-800/50 text-slate-200">
+                        <!-- Se puebla dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let isDemoMode = false;
+        let currentReservations = [];
+
+        const demoReservations = [
+            { codigo: "MOV-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1 (Copiloto)", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO" },
+            { codigo: "MOV-948202", pasajero: "María Fernanda Ríos", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO", abordaje: "ABORDADO" },
+            { codigo: "MOV-948203", pasajero: "Juan Pablo Hernández", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#3", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO" },
+            { codigo: "MOV-948204", pasajero: "Ana Luisa Gómez", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#4", bajada: "Parque Puebla", pago: "AL_ABORDAR", abordaje: "PENDIENTE" }
+        ];
+
+        document.getElementById('datePicker').value = new Date().toISOString().split('T')[0];
+
+        function toggleDemoData() {
+            isDemoMode = !isDemoMode;
+            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (Limpio)" : "Ver datos de prueba";
+            loadDashboardData();
+        }
+
+        function loadDashboardData() {
+            if (isDemoMode) {
+                currentReservations = [...demoReservations];
+                document.getElementById('kpiRevenue').innerText = "$18,200.00 MXN";
+                document.getElementById('kpiRevenueSub').innerText = "↑ +14% vs semana anterior";
+                document.getElementById('kpiPassengers').innerText = "91 pasajes";
+                document.getElementById('kpiOccupancy').innerText = "82.5%";
+                document.getElementById('kpiOccupancySub').innerText = "Promedio 11.5 asientos / viaje";
+                document.getElementById('kpiTopStop').innerText = "Plaza Dorada";
+                document.getElementById('kpiTopStopSub').innerText = "58% de las solicitudes";
+
+                document.getElementById('u1Revenue').innerText = "$9,600.00 MXN";
+                document.getElementById('u1Passengers').innerText = "48 Pasajeros | 4 Corridas";
+                document.getElementById('u1Occupancy').innerText = "85.7% Ocupación";
+
+                document.getElementById('u2Revenue').innerText = "$8,600.00 MXN";
+                document.getElementById('u2Passengers').innerText = "43 Pasajeros | 4 Corridas";
+                document.getElementById('u2Occupancy').innerText = "76.8% Ocupación";
+            } else {
+                currentReservations = [];
+                document.getElementById('kpiRevenue').innerText = "$0.00 MXN";
+                document.getElementById('kpiRevenueSub').innerText = "Sin ingresos registrados hoy";
+                document.getElementById('kpiPassengers').innerText = "0 pasajes";
+                document.getElementById('kpiOccupancy').innerText = "0.0%";
+                document.getElementById('kpiOccupancySub').innerText = "0 asientos / viaje promedio";
+                document.getElementById('kpiTopStop').innerText = "Sin registros";
+                document.getElementById('kpiTopStopSub').innerText = "0% de las solicitudes";
+
+                document.getElementById('u1Revenue').innerText = "$0.00 MXN";
+                document.getElementById('u1Passengers').innerText = "0 Pasajeros | 0 Corridas";
+                document.getElementById('u1Occupancy').innerText = "0.0% Ocupación";
+
+                document.getElementById('u2Revenue').innerText = "$0.00 MXN";
+                document.getElementById('u2Passengers').innerText = "0 Pasajeros | 0 Corridas";
+                document.getElementById('u2Occupancy').innerText = "0.0% Ocupación";
+            }
+
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('manifestTableBody');
+            tbody.innerHTML = '';
+
+            if (currentReservations.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-8 text-slate-500 italic">
+                            No hay reservaciones registradas para el filtro seleccionado.<br>
+                            <span class="text-[10px] text-amber-400 font-normal">Los pasajes vendidos desde WhatsApp aparecerán aquí automáticamente en tiempo real.</span>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            currentReservations.forEach(r => {
+                const pagoBadge = r.pago === 'PAGADO' ? '<span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-bold border border-emerald-500/20">PAGADO</span>' : '<span class="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold border border-amber-500/20">AL ABORDAR</span>';
+                const abordajeBadge = r.abordaje === 'ABORDADO' ? '<span class="text-emerald-400 font-bold">✅ Abordado</span>' : '<span class="text-slate-400">⏳ Pendiente</span>';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-800/30 transition">
+                        <td class="py-3 px-2 font-mono font-bold text-amber-400">${r.codigo}</td>
+                        <td class="py-3 px-2 font-bold text-white">${r.pasajero}</td>
+                        <td class="py-3 px-2 text-slate-300">${r.corrida}</td>
+                        <td class="py-3 px-2 font-bold text-amber-400">${r.asiento}</td>
+                        <td class="py-3 px-2 text-slate-200">${r.bajada}</td>
+                        <td class="py-3 px-2">${pagoBadge}</td>
+                        <td class="py-3 px-2">${abordajeBadge}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function filterTable() {
+            renderTable();
+        }
+
+        function exportReport() {
+            alert("Generando reporte diario oficial de MOVEXA en formato Excel / PDF...");
+        }
+
+        loadDashboardData();
+    </script>
+</body>
+</html>

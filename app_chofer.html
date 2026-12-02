@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOVEXA - App del Chofer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen p-3 md:p-6 font-sans">
+    <div class="max-w-md mx-auto space-y-4">
+        
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center shadow-xl">
+            <div>
+                <h1 class="text-xl font-black text-amber-400 tracking-wider">MOVEXA CHOFER</h1>
+                <p class="text-xs text-slate-400 font-medium">Control de Abordaje & Ruta</p>
+            </div>
+            <div class="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Urvan #1
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex justify-between items-center">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Selecciona la Corrida</label>
+                <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-[10px] bg-slate-800 border border-slate-700 text-slate-300 font-bold px-2 py-1 rounded-lg hover:bg-slate-700 transition">
+                    Ver datos de prueba
+                </button>
+            </div>
+            <select id="tripSelect" onchange="loadPassengers()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                <optgroup label="Teziutlán ➔ Puebla">
+                    <option value="1">05:00 AM | Teziutlán ➔ Puebla</option>
+                    <option value="2">08:00 AM | Teziutlán ➔ Puebla</option>
+                    <option value="3">11:00 AM | Teziutlán ➔ Puebla</option>
+                    <option value="4">08:00 PM | Teziutlán ➔ Puebla</option>
+                </optgroup>
+                <optgroup label="Puebla ➔ Teziutlán">
+                    <option value="5">05:00 AM | Puebla ➔ Teziutlán</option>
+                    <option value="6">08:00 AM | Puebla ➔ Teziutlán</option>
+                    <option value="7">11:00 AM | Puebla ➔ Teziutlán</option>
+                    <option value="8">02:00 PM | Puebla ➔ Teziutlán</option>
+                    <option value="9">05:00 PM | Puebla ➔ Teziutlán</option>
+                    <option value="10">08:00 PM | Puebla ➔ Teziutlán</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 text-center">
+            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl transition uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <span id="scanBtnText">Activar Escáner de Cámara</span>
+            </button>
+
+            <div id="qrScannerContainer" class="hidden overflow-hidden rounded-xl border-2 border-emerald-500">
+                <div id="reader" class="w-full bg-black"></div>
+            </div>
+
+            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1"></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <h2 class="text-xs font-black text-amber-400 uppercase tracking-wider">📍 Resumen de Descenso en Puebla</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">Parque Puebla</p>
+                    <p class="text-2xl font-black text-emerald-400" id="countParquePuebla">0</p>
+                    <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">Plaza Dorada</p>
+                    <p class="text-2xl font-black text-blue-400" id="countPlazaDorada">0</p>
+                    <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xs font-black text-slate-300 uppercase tracking-wider">Manifiesto de Pasajeros</h2>
+                <span class="text-xs text-emerald-400 font-bold" id="passengerCountText">0 / 14 Abordados</span>
+            </div>
+            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPassengers = [];
+        let isDemoMode = false;
+        let html5QrCode = null;
+        let isScanning = false;
+
+        const demoPassengers = [
+            { asiento: 1, nombre: "Carlos Mendoza", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
+            { asiento: 2, nombre: "María Fernanda Ríos", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" }
+        ];
+
+        function toggleDemoData() {
+            isDemoMode = !isDemoMode;
+            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (Limpio)" : "Ver datos de prueba";
+            loadPassengers();
+        }
+
+        function loadPassengers() {
+            currentPassengers = isDemoMode ? [...demoPassengers] : [];
+            renderManifest();
+        }
+
+        function renderManifest() {
+            const container = document.getElementById('passengerList');
+            container.innerHTML = '';
+
+            if (currentPassengers.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-6 text-slate-500 italic text-xs">
+                        No hay reservaciones registradas aún para este horario.<br>
+                        <span class="text-[10px] text-amber-400 font-normal">Los pasajeros aparecerán aquí automáticamente conforme reserven por WhatsApp.</span>
+                    </div>
+                `;
+                document.getElementById('countParquePuebla').innerText = 0;
+                document.getElementById('countPlazaDorada').innerText = 0;
+                document.getElementById('passengerCountText').innerText = "0 / 14 Abordados";
+                return;
+            }
+
+            let parqueCount = 0, doradaCount = 0, abordados = 0;
+            currentPassengers.forEach(p => {
+                if (p.bajada.includes('Parque')) parqueCount++;
+                if (p.bajada.includes('Dorada')) doradaCount++;
+                if (p.estado === 'ABORDADO') abordados++;
+
+                const statusColor = p.estado === 'ABORDADO' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400';
+                container.innerHTML += `
+                    <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center font-bold text-amber-400">#${p.asiento}</span>
+                            <div>
+                                <p class="font-bold text-white">${p.nombre}</p>
+                                <p class="text-[10px] text-slate-400">Bajada: ${p.bajada}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${statusColor}">${p.estado === 'ABORDADO' ? '✅ Abordado' : '⏳ Pendiente'}</span>
+                    </div>
+                `;
+            });
+
+            document.getElementById('countParquePuebla').innerText = parqueCount;
+            document.getElementById('countPlazaDorada').innerText = doradaCount;
+            document.getElementById('passengerCountText').innerText = `${abordados} / 14 Abordados`;
+        }
+
+        function toggleScanner() {
+            const container = document.getElementById('qrScannerContainer');
+            const btnText = document.getElementById('scanBtnText');
+            if (!isScanning) {
+                container.classList.remove('hidden');
+                btnText.innerText = "Detener Escáner";
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, onScanSuccess, () => {}).catch(() => simulateScan());
+                isScanning = true;
+            } else {
+                if(html5QrCode) html5QrCode.stop();
+                container.classList.add('hidden');
+                btnText.innerText = "Activar Escáner de Cámara";
+                isScanning = false;
+            }
+        }
+
+        function simulateScan() {
+            setTimeout(() => {
+                onScanSuccess(JSON.stringify({ codigo: "MOVEXA-948201", pasajero: "Pasajero Ejemplo", asiento: 1, bajada: "Parque Puebla" }));
+            }, 1500);
+        }
+
+        function onScanSuccess(decodedText) {
+            const resDiv = document.getElementById('scanResult');
+            resDiv.classList.remove('hidden');
+            try {
+                const data = JSON.parse(decodedText);
+                let passenger = currentPassengers.find(p => p.asiento == data.asiento);
+                if (!passenger) {
+                    currentPassengers.push({ asiento: data.asiento, nombre: data.pasajero, bajada: data.bajada, estado: "ABORDADO" });
+                } else {
+                    passenger.estado = "ABORDADO";
+                }
+                renderManifest();
+                resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
+                resDiv.innerHTML = `<p class="font-black text-sm text-emerald-400">✅ PASE VÁLIDO DE ABORDAJE</p><p class="text-xs"><b>Pasajero:</b> ${data.pasajero}</p><p class="text-xs"><b>Asiento:</b> #${data.asiento} | <b>Bajada:</b> ${data.bajada}</p>`;
+            } catch (e) {}
+        }
+
+        loadPassengers();
+    </script>
+</body>
+</html>

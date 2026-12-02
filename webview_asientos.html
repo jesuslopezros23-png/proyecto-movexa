@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOVEXA - Seleccionar Asiento</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen p-4 flex flex-col items-center justify-center font-sans">
+    <div class="max-w-md w-full bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-800 space-y-6">
+        
+        <!-- Header MOVEXA -->
+        <div class="text-center space-y-1">
+            <h1 class="text-3xl font-black tracking-wider text-amber-400">MOVEXA</h1>
+            <p class="text-xs text-slate-400 font-medium">Transporte & Paquetería Express | Teziutlán ↔ Puebla</p>
+        </div>
+
+        <!-- Formulario de Datos -->
+        <div class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Nombre Completo</label>
+                <input type="text" id="passengerName" placeholder="Ej. Juan Pérez" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-amber-400 font-medium">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Ruta y Horario de Corrida</label>
+                <select id="scheduleSelect" onchange="renderVehicleLayout()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                    <optgroup label="Teziutlán ➔ Puebla">
+                        <option value="TEZ-PUE-0500" data-van="TOYOTA">05:00 AM | Teziutlán ➔ Puebla (Toyota)</option>
+                        <option value="TEZ-PUE-0800" data-van="NISSAN">08:00 AM | Teziutlán ➔ Puebla (Nissan)</option>
+                        <option value="TEZ-PUE-1100" data-van="TOYOTA">11:00 AM | Teziutlán ➔ Puebla (Toyota)</option>
+                        <option value="TEZ-PUE-2000" data-van="NISSAN">08:00 PM | Teziutlán ➔ Puebla (Nissan)</option>
+                    </optgroup>
+                    <optgroup label="Puebla ➔ Teziutlán">
+                        <option value="PUE-TEZ-0500" data-van="NISSAN">05:00 AM | Puebla ➔ Teziutlán (Nissan)</option>
+                        <option value="PUE-TEZ-0800" data-van="TOYOTA">08:00 AM | Puebla ➔ Teziutlán (Toyota)</option>
+                        <option value="PUE-TEZ-1100" data-van="NISSAN">11:00 AM | Puebla ➔ Teziutlán (Nissan)</option>
+                        <option value="PUE-TEZ-1400" data-van="TOYOTA">02:00 PM | Puebla ➔ Teziutlán (Toyota)</option>
+                        <option value="PUE-TEZ-1700" data-van="NISSAN">05:00 PM | Puebla ➔ Teziutlán (Nissan)</option>
+                        <option value="PUE-TEZ-2000" data-van="TOYOTA">08:00 PM | Puebla ➔ Teziutlán (Toyota)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Lugar de Bajada en Puebla</label>
+                <select id="stopSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                    <option value="1">Parque Puebla (Calzada Zaragoza)</option>
+                    <option value="2">Plaza Dorada (Bulevar 5 de Mayo)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Leyenda de Colores de Asientos -->
+        <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 flex justify-around text-[11px] font-bold">
+            <div class="flex items-center gap-1.5">
+                <span class="w-3.5 h-3.5 rounded-lg bg-emerald-600 border border-emerald-400"></span>
+                <span class="text-slate-300">Disponible</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3.5 h-3.5 rounded-lg bg-red-600 border border-red-400"></span>
+                <span class="text-slate-300">Reservado</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3.5 h-3.5 rounded-lg bg-amber-500 border border-amber-300"></span>
+                <span class="text-amber-400">Tu Selección</span>
+            </div>
+        </div>
+
+        <!-- Contenedor del Layout de la Camioneta Estilo Silueta Vehicular Curva -->
+        <div>
+            <div class="flex justify-between items-center mb-3">
+                <span id="vanNameBadge" class="text-xs font-bold text-amber-400 uppercase tracking-wider">Unidad: Nissan Urvan</span>
+                <span id="selectedSeatLabel" class="text-xs text-slate-400 font-bold">Ninguno seleccionado</span>
+            </div>
+
+            <!-- Silueta Ovalada Curva de la Camioneta -->
+            <div class="relative bg-slate-950/90 p-5 rounded-t-[3.5rem] rounded-b-[2rem] border-2 border-slate-700 shadow-2xl flex flex-col items-center space-y-3.5 overflow-hidden">
+                <!-- Parabrisas Delantero Curvo -->
+                <div class="w-3/4 h-3 rounded-full bg-slate-800 border border-slate-600 mb-1 flex items-center justify-center">
+                    <span class="text-[8px] font-bold text-slate-400 tracking-widest uppercase">Parabrisas Frontal</span>
+                </div>
+
+                <div id="vanLayoutContainer" class="w-full flex flex-col items-center space-y-3">
+                    <!-- Se renderiza dinámicamente con JS -->
+                </div>
+            </div>
+        </div>
+
+        <button onclick="confirmBooking()" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm shadow-xl shadow-amber-400/20">
+            Confirmar y Generar Pase QR
+        </button>
+
+        <!-- Pase QR Resultados -->
+        <div id="qrResult" class="hidden mt-6 flex flex-col items-center bg-slate-950 p-5 rounded-2xl border border-slate-800 text-center shadow-2xl">
+            <p class="text-xs font-black text-amber-400 uppercase tracking-wider mb-3">🎟️ Pase Digital de Abordaje MOVEXA</p>
+            <div id="qrcode" class="bg-white p-3 rounded-xl mb-3 shadow-md"></div>
+            <p id="qrCodeText" class="text-xs text-slate-200 font-mono font-bold leading-relaxed"></p>
+        </div>
+
+    </div>
+
+    <script>
+        let selectedSeat = null;
+        
+        // Modo Producción 100% Limpio (Todos los asientos disponibles en VERDE)
+        const occupiedSeatsMap = {
+            'TOYOTA': [],
+            'NISSAN': []
+        };
+
+        function renderVehicleLayout() {
+            selectedSeat = null;
+            document.getElementById('selectedSeatLabel').innerText = "Ninguno seleccionado";
+
+            const schedElem = document.getElementById('scheduleSelect');
+            const selectedOpt = schedElem.options[schedElem.selectedIndex];
+            const vanType = selectedOpt.getAttribute('data-van');
+
+            const container = document.getElementById('vanLayoutContainer');
+            const vanBadge = document.getElementById('vanNameBadge');
+
+            const occupied = occupiedSeatsMap[vanType] || [];
+
+            if (vanType === 'NISSAN') {
+                vanBadge.innerText = "Unidad Asignada: Nissan Urvan (13 Pasajeros)";
+                container.innerHTML = `
+                    <!-- Cabina Frontal: Chofer (Izq) | Copiloto #1 (Der) -->
+                    <div class="w-full grid grid-cols-2 gap-4 items-center border-b border-slate-800 pb-2.5">
+                        <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase text-center border border-slate-700 shadow">Chofer</div>
+                        ${renderSeatBtn(1, occupied, "Copiloto #1")}
+                    </div>
+
+                    <!-- Fila 2: 2 Asientos a la Izq (#2, #3) + Indicador de Puerta a la Derecha -->
+                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center">
+                        ${renderSeatBtn(2, occupied)}
+                        ${renderSeatBtn(3, occupied)}
+                        <div class="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[9px] py-2 rounded-xl font-black uppercase tracking-wider flex items-center justify-center gap-1">
+                            🚪 Puerta
+                        </div>
+                    </div>
+
+                    <!-- Fila 3: 2 Asientos Izq (#4, #5) + Pasillo + 1 Asiento Der (#6) -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
+                        ${renderSeatBtn(4, occupied)}
+                        ${renderSeatBtn(5, occupied)}
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
+                        ${renderSeatBtn(6, occupied)}
+                    </div>
+
+                    <!-- Fila 4: 2 Asientos Izq (#7, #8) + Pasillo + 1 Asiento Der (#9) -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
+                        ${renderSeatBtn(7, occupied)}
+                        ${renderSeatBtn(8, occupied)}
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
+                        ${renderSeatBtn(9, occupied)}
+                    </div>
+
+                    <!-- Fila 5 (Trastera Completa): 4 Asientos en Fila (#10, #11, #12, #13) -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-800">
+                        ${renderSeatBtn(10, occupied)}
+                        ${renderSeatBtn(11, occupied)}
+                        ${renderSeatBtn(12, occupied)}
+                        ${renderSeatBtn(13, occupied)}
+                    </div>
+                `;
+            } else {
+                vanBadge.innerText = "Unidad Asignada: Toyota HiAce (15 Pasajeros)";
+                container.innerHTML = `
+                    <!-- Cabina Frontal: Chofer + Asiento 2 + Asiento 1 -->
+                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center border-b border-slate-800 pb-2.5">
+                        <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase border border-slate-700 shadow">Chofer</div>
+                        ${renderSeatBtn(2, occupied)}
+                        ${renderSeatBtn(1, occupied)}
+                    </div>
+
+                    <!-- Fila 2: 3, 4, 5 -->
+                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold">
+                        ${renderSeatBtn(3, occupied)}
+                        ${renderSeatBtn(4, occupied)}
+                        ${renderSeatBtn(5, occupied)}
+                    </div>
+
+                    <!-- Fila 3: 6, 7, Pasillo, 8 -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
+                        ${renderSeatBtn(6, occupied)}
+                        ${renderSeatBtn(7, occupied)}
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl">Pasillo</div>
+                        ${renderSeatBtn(8, occupied)}
+                    </div>
+
+                    <!-- Fila 4: 9, 10, Pasillo, 11 -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
+                        ${renderSeatBtn(9, occupied)}
+                        ${renderSeatBtn(10, occupied)}
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl">Pasillo</div>
+                        ${renderSeatBtn(11, occupied)}
+                    </div>
+
+                    <!-- Fila 5: 12, 13, 14, 15 -->
+                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-800">
+                        ${renderSeatBtn(12, occupied)}
+                        ${renderSeatBtn(13, occupied)}
+                        ${renderSeatBtn(14, occupied)}
+                        ${renderSeatBtn(15, occupied)}
+                    </div>
+                `;
+            }
+        }
+
+        function renderSeatBtn(num, occupiedList, label) {
+            const isOccupied = occupiedList.includes(num);
+            const labelText = label || `#${num}`;
+
+            if (isOccupied) {
+                return `<button type="button" disabled class="p-2.5 rounded-xl bg-red-600 text-white font-bold opacity-80 cursor-not-allowed border border-red-400 shadow-inner">${labelText}</button>`;
+            } else {
+                return `<button type="button" onclick="selectSeat(${num})" id="seat-${num}" class="p-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition shadow-md">${labelText}</button>`;
+            }
+        }
+
+        function selectSeat(num) {
+            selectedSeat = num;
+            document.querySelectorAll('[id^="seat-"]').forEach(btn => {
+                if(!btn.disabled) {
+                    btn.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-500', 'scale-105');
+                    btn.classList.add('bg-emerald-600');
+                }
+            });
+            const btn = document.getElementById(`seat-${num}`);
+            if(btn && !btn.disabled) {
+                btn.classList.remove('bg-emerald-600');
+                btn.classList.add('bg-amber-500', 'ring-4', 'ring-amber-300', 'scale-105');
+            }
+            document.getElementById('selectedSeatLabel').innerText = `Asiento #${num} Seleccionado`;
+        }
+
+        function confirmBooking() {
+            const name = document.getElementById('passengerName').value.trim();
+            if(!name) { alert('Por favor ingresa tu nombre completo.'); return; }
+            if(!selectedSeat) { alert('Por favor selecciona un asiento disponible (en verde).'); return; }
+
+            const stopElem = document.getElementById('stopSelect');
+            const stopName = stopElem.options[stopElem.selectedIndex].text;
+            const schedElem = document.getElementById('scheduleSelect');
+            const schedText = schedElem.options[schedElem.selectedIndex].text;
+
+            const code = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
+            document.getElementById('qrResult').classList.remove('hidden');
+            document.getElementById('qrcode').innerHTML = '';
+
+            new QRCode(document.getElementById('qrcode'), {
+                text: JSON.stringify({
+                    codigo: code,
+                    pasajero: name,
+                    asiento: selectedSeat,
+                    horario: schedText,
+                    bajada: stopName
+                }),
+                width: 160,
+                height: 160
+            });
+
+            document.getElementById('qrCodeText').innerHTML = `
+                <span class="text-amber-400 text-sm font-bold">Código: ${code}</span><br>
+                <b>Pasajero:</b> ${name}<br>
+                <b>Asiento:</b> #${selectedSeat}<br>
+                <b>Bajada:</b> ${stopName}
+            `;
+
+            document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        renderVehicleLayout();
+    </script>
+</body>
+</html>
