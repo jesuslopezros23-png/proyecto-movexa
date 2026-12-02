@@ -1,7 +1,7 @@
 /**
  * SERVIDOR WEBHOOK WHATSAPP CLOUD API & BOT DE RESERVACIONES
  * Empresa: MOVEXA (Teziutlán ↔ Puebla)
- * Archivo: server.js - Versión con Formato México y Logs Detallados
+ * Archivo: server.js - Versión con Limpieza de Teléfonos México y Logs Detallados
  */
 
 require('dotenv').config();
@@ -10,13 +10,14 @@ const axios = require('axios');
 
 const app = express();
 app.use(express.json());
+app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'teziutlan_puebla_token_2026';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
 
-const TARIFA_BOLETO = "$180.00 MXN";
+const TARIFA_BOLETO = "$200.00 MXN";
 const DATOS_PAGO = `
 💳 *DATOS DE PAGO Y DEPÓSITO - MOVEXA*
 ---------------------------------------
@@ -28,7 +29,7 @@ const DATOS_PAGO = `
 ⚠️ *Nota:* Dispones de 30 minutos para enviar tu comprobante por este chat.
 `;
 
-// Función para sanear números de teléfono de México (remueve el "1" internacional)
+// Función para sanear números de teléfono de México (remueve el "1" internacional si viene 521XXXXXXXXXX)
 function formatMexicanPhone(phone) {
     if (!phone) return phone;
     let clean = phone.toString().replace(/[^0-9]/g, '');
@@ -78,9 +79,9 @@ app.post('/webhook', async (req, res) => {
                 } else if (messageType === 'interactive') {
                     const buttonId = message.interactive?.button_reply?.id;
                     if (buttonId === 'BTN_TEZ_PUE') {
-                        await sendTextMessage(from, `🚐 *Reserva Teziutlán ➔ Puebla*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://mi-empresa-transporte.com/webview_asientos.html?origen=Teziutlan&phone=${from}`);
+                        await sendTextMessage(from, `🚐 *Reserva Teziutlán ➔ Puebla*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Teziutlan&phone=${from}`);
                     } else if (buttonId === 'BTN_PUE_TEZ') {
-                        await sendTextMessage(from, `🚐 *Reserva Puebla ➔ Teziutlán*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://mi-empresa-transporte.com/webview_asientos.html?origen=Puebla&phone=${from}`);
+                        await sendTextMessage(from, `🚐 *Reserva Puebla ➔ Teziutlán*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Puebla&phone=${from}`);
                     } else if (buttonId === 'BTN_PAGOS') {
                         await sendTextMessage(from, DATOS_PAGO);
                     }
@@ -140,4 +141,6 @@ async function sendMainMenu(to) {
     }
 }
 
-app.listen(PORT, () => console.log(`🚀 Servidor Webhook de MOVEXA listo en puerto ${PORT}`));
+app.listen(PORT, () => {
+    console.log(`🚀 Servidor Webhook de MOVEXA listo en puerto ${PORT}`);
+});
