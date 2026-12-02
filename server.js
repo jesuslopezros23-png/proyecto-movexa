@@ -1,7 +1,7 @@
 /**
  * SERVIDOR WEBHOOK WHATSAPP CLOUD API & BOT DE RESERVACIONES
  * Empresa: MOVEXA (Teziutlán ↔ Puebla)
- * Archivo: server.js - Versión con Limpieza de Teléfonos México y Logs Detallados
+ * Archivo: server.js - Con Botón Interactivo CTA URL y Tarifa $200.00 MXN
  */
 
 require('dotenv').config();
@@ -79,9 +79,19 @@ app.post('/webhook', async (req, res) => {
                 } else if (messageType === 'interactive') {
                     const buttonId = message.interactive?.button_reply?.id;
                     if (buttonId === 'BTN_TEZ_PUE') {
-                        await sendTextMessage(from, `🚐 *Reserva Teziutlán ➔ Puebla*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Teziutlan&phone=${from}`);
+                        await sendSeatLinkButton(
+                            from,
+                            '🚐 Reserva Teziutlán ➔ Puebla',
+                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para ver el mapa de la camioneta, elegir tu asiento y generar tu pase QR.`,
+                            `https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Teziutlan&phone=${from}`
+                        );
                     } else if (buttonId === 'BTN_PUE_TEZ') {
-                        await sendTextMessage(from, `🚐 *Reserva Puebla ➔ Teziutlán*\nCosto: *${TARIFA_BOLETO}*\nElige tu asiento en:\n👉 https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Puebla&phone=${from}`);
+                        await sendSeatLinkButton(
+                            from,
+                            '🚐 Reserva Puebla ➔ Teziutlán',
+                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para ver el mapa de la camioneta, elegir tu asiento y generar tu pase QR.`,
+                            `https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Puebla&phone=${from}`
+                        );
                     } else if (buttonId === 'BTN_PAGOS') {
                         await sendTextMessage(from, DATOS_PAGO);
                     }
@@ -107,6 +117,38 @@ async function sendTextMessage(to, textBody) {
         console.log(`✅ Respuesta enviada a ${to} exitosamente:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API:', err.response?.data || err.message);
+    }
+}
+
+async function sendSeatLinkButton(to, headerText, bodyText, url) {
+    try {
+        console.log(`📤 Enviando botón CTA URL a Meta API para ${to}...`);
+        const resp = await axios.post(
+            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
+            {
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: to,
+                type: 'interactive',
+                interactive: {
+                    type: 'cta_url',
+                    header: { type: 'text', text: headerText },
+                    body: { text: bodyText },
+                    footer: { text: 'MOVEXA Transporte Express' },
+                    action: {
+                        name: 'cta_url',
+                        parameters: {
+                            display_text: 'Elegir mi asiento',
+                            url: url
+                        }
+                    }
+                }
+            },
+            { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+        );
+        console.log(`✅ Botón CTA URL enviado a ${to} exitosamente:`, resp.data);
+    } catch (err) {
+        console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendSeatLinkButton):', err.response?.data || err.message);
     }
 }
 
