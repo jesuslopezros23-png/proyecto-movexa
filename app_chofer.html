@@ -4,34 +4,54 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MOVEXA - App del Chofer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
     <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
-<body class="bg-slate-950 text-white min-h-screen p-3 md:p-6 font-sans">
+<body class="bg-slate-950 text-white min-h-screen p-3 sm:p-5 font-sans antialiased">
     <div class="max-w-md mx-auto space-y-4">
-        
+
         <!-- Header Chofer MOVEXA -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center shadow-xl">
-            <div>
-                <h1 class="text-xl font-black text-amber-400 tracking-wider">MOVEXA CHOFER</h1>
-                <p class="text-xs text-slate-400 font-medium">Control de Abordaje & Ruta</p>
+            <div class="flex items-center gap-2.5">
+                <svg class="w-8 h-8 text-amber-400 shrink-0" viewBox="0 0 36 36" fill="none">
+                    <rect x="2" y="6" width="32" height="24" rx="8" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2"/>
+                    <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-wider text-white">MOV<span class="text-amber-400">EXA</span> <span class="text-xs font-bold text-slate-400">CHOFER</span></h1>
+                    <p class="text-[11px] text-slate-400 font-medium">Control de Abordaje &amp; Paradas</p>
+                </div>
             </div>
-            <div class="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <div class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                Urvan #1
+                En Línea
             </div>
         </div>
 
         <!-- Selector de Viaje Activo -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
             <div class="flex justify-between items-center">
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Selecciona la Corrida</label>
-                <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-[10px] bg-slate-800 border border-slate-700 text-slate-300 font-bold px-2 py-1 rounded-lg hover:bg-slate-700 transition">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Corrida</label>
+                <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-bold px-2.5 py-1 rounded-lg hover:bg-slate-700 transition">
                     Ver datos de prueba
                 </button>
             </div>
-            <select id="tripSelect" onchange="loadPassengers()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+            <select id="tripSelect" onchange="loadPassengers()" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400">
                 <optgroup label="Teziutlán ➔ Puebla">
                     <option value="1">05:00 AM | Teziutlán ➔ Puebla</option>
                     <option value="2">08:00 AM | Teziutlán ➔ Puebla</option>
@@ -51,8 +71,8 @@
 
         <!-- Botón y Contenedor del Escáner QR -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 text-center">
-            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold py-3.5 rounded-xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2m4-5h10"/></svg>
                 <span id="scanBtnText">Activar Escáner de Cámara</span>
             </button>
 
@@ -60,37 +80,37 @@
                 <div id="reader" class="w-full bg-black"></div>
             </div>
 
-            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1 animate-fade-in"></div>
+            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1"></div>
         </div>
 
         <!-- Resumen de Paradas de Descenso en Puebla -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-            <h2 class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                📍 Resumen de Descenso en Puebla
+            <h2 class="text-xs font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                📍 Descensos en Puebla
             </h2>
 
             <div class="grid grid-cols-2 gap-3">
-                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
-                    <p class="text-[10px] text-slate-400 font-bold uppercase">Parque Puebla</p>
-                    <p class="text-2xl font-black text-emerald-400" id="countParquePuebla">0</p>
+                <div class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl text-center">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Parque Puebla</p>
+                    <p class="text-3xl font-extrabold text-emerald-400 font-mono mt-0.5" id="countParquePuebla">0</p>
                     <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
                 </div>
-                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
-                    <p class="text-[10px] text-slate-400 font-bold uppercase">Plaza Dorada</p>
-                    <p class="text-2xl font-black text-blue-400" id="countPlazaDorada">0</p>
+                <div class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl text-center">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Plaza Dorada</p>
+                    <p class="text-3xl font-extrabold text-blue-400 font-mono mt-0.5" id="countPlazaDorada">0</p>
                     <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
                 </div>
             </div>
         </div>
 
-        <!-- Manifiesto de Asistencia de Asientos -->
+        <!-- Manifiesto de Asistencia -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
             <div class="flex justify-between items-center">
-                <h2 class="text-xs font-black text-slate-300 uppercase tracking-wider">Manifiesto de Pasajeros</h2>
-                <span class="text-xs text-emerald-400 font-bold" id="passengerCountText">0 / 14 Abordados</span>
+                <h2 class="text-xs font-extrabold text-slate-300 uppercase tracking-wider">Manifiesto de Pasajeros</h2>
+                <span class="text-xs text-emerald-400 font-bold font-mono" id="passengerCountText">0 / 14 Abordados</span>
             </div>
 
-            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-60 overflow-y-auto pr-1"></div>
+            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-64 overflow-y-auto pr-1"></div>
         </div>
 
     </div>
@@ -175,15 +195,15 @@
                 const badgeText = p.estado === 'ABORDADO' ? '✅ Abordado' : '⏳ Pendiente';
 
                 container.innerHTML += `
-                    <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between">
+                    <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl flex items-center justify-between">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center font-bold text-amber-400">#${p.asiento}</span>
+                            <span class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center font-bold text-amber-400 font-mono">#${p.asiento}</span>
                             <div>
                                 <p class="font-bold text-white">${p.nombre}</p>
-                                <p class="text-[10px] text-slate-400">${p.corrida ? p.corrida + ' | ' : ''}Bajada: <span class="text-slate-200">${p.bajada}</span></p>
+                                <p class="text-[10px] text-slate-400">${p.corrida ? p.corrida + ' · ' : ''}Bajada: <span class="text-slate-200">${p.bajada}</span></p>
                             </div>
                         </div>
-                        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${statusColor}">${badgeText}</span>
+                        <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg border ${statusColor}">${badgeText}</span>
                     </div>
                 `;
             });
@@ -219,7 +239,7 @@
                     },
                     onScanSuccess,
                     onScanFailure
-                ).catch(err => {
+                ).catch(() => {
                     simulateScan();
                 });
                 isScanning = true;
@@ -241,13 +261,7 @@
         function simulateScan() {
             setTimeout(() => {
                 const target = currentPassengers[0] || { codigo: "MOVEXA-948201", nombre: "Pasajero Ejemplo", asiento: 1, bajada: "Parque Puebla" };
-                onScanSuccess(JSON.stringify({
-                    codigo: target.codigo,
-                    pasajero: target.nombre,
-                    asiento: target.asiento,
-                    horario: target.corrida || "05:00 AM (Teziutlán ➔ Puebla)",
-                    bajada: target.bajada
-                }));
+                onScanSuccess(target.codigo);
             }, 1200);
         }
 
@@ -292,7 +306,7 @@
                     }
                     if (!resp.ok || !resData.ok) {
                         resDiv.className = "p-4 rounded-xl border border-red-500 bg-red-500/10 text-red-300 space-y-1";
-                        resDiv.innerHTML = `<p class="font-black text-sm text-red-400">❌ BOLETO NO VÁLIDO</p><p class="text-xs">${resData.error || codigo}</p>`;
+                        resDiv.innerHTML = `<p class="font-extrabold text-sm text-red-400">❌ BOLETO NO VÁLIDO</p><p class="text-xs">${resData.error || codigo}</p>`;
                         return;
                     }
                 } catch (err) {}
@@ -309,10 +323,10 @@
 
             resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
             resDiv.innerHTML = `
-                <p class="font-black text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
-                <p class="text-xs"><b>Código:</b> ${codigo}</p>
+                <p class="font-extrabold text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
+                <p class="text-xs font-mono"><b>Código:</b> ${codigo}</p>
                 ${pasajeroNombre ? `<p class="text-xs"><b>Pasajero:</b> ${pasajeroNombre}</p>` : ''}
-                ${asientoNum ? `<p class="text-xs"><b>Asiento:</b> #${asientoNum} | <b>Bajada:</b> ${bajadaLugar}</p>` : ''}
+                ${asientoNum ? `<p class="text-xs"><b>Asiento:</b> #${asientoNum} · <b>Bajada:</b> ${bajadaLugar}</p>` : ''}
                 <p class="text-[10px] text-emerald-400/80 mt-1">Estatus marcado como ABORDADO en Supabase y Panel de Dueños.</p>
             `;
         }

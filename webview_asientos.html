@@ -4,28 +4,71 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MOVEXA - Seleccionar Asiento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .seat-btn {
+            position: relative;
+            border-top-width: 4px;
+        }
+        .seat-headrest {
+            width: 60%;
+            height: 4px;
+            border-radius: 9999px;
+            margin: 0 auto 3px auto;
+            opacity: 0.75;
+        }
+        .ticket-notch-left, .ticket-notch-right {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background-color: #020617;
+            border-radius: 9999px;
+            top: -11px;
+        }
+        .ticket-notch-left { left: -11px; }
+        .ticket-notch-right { right: -11px; }
+    </style>
 </head>
-<body class="bg-slate-950 text-white min-h-screen p-4 flex flex-col items-center justify-center font-sans">
-    <div class="max-w-md w-full bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-800 space-y-6">
-        
-        <!-- Header MOVEXA -->
-        <div class="text-center space-y-1">
-            <h1 class="text-3xl font-black tracking-wider text-amber-400">MOVEXA</h1>
-            <p class="text-xs text-slate-400 font-medium">Transporte & Paquetería Express | Teziutlán ↔ Puebla</p>
+<body class="bg-slate-950 text-white min-h-screen p-3 sm:p-5 flex flex-col items-center justify-center font-sans antialiased">
+    <div class="max-w-md w-full bg-slate-900/95 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-800 space-y-5">
+
+        <!-- Header con Emblema MOVEXA -->
+        <div class="flex flex-col items-center text-center space-y-1.5 pt-1">
+            <div class="inline-flex items-center gap-2.5 bg-slate-950 border border-slate-800 px-4 py-2 rounded-2xl shadow-inner">
+                <svg class="w-7 h-7 text-amber-400" viewBox="0 0 36 36" fill="none">
+                    <rect x="2" y="6" width="32" height="24" rx="8" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2"/>
+                    <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="text-2xl font-extrabold tracking-widest text-white">MOV<span class="text-amber-400">EXA</span></span>
+            </div>
+            <p class="text-xs text-slate-400 font-medium">Transporte &amp; Paquetería Express · Teziutlán ↔ Puebla</p>
         </div>
 
         <!-- Formulario de Datos -->
-        <div class="space-y-4">
+        <div class="space-y-3.5">
             <div>
-                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Nombre Completo</label>
-                <input type="text" id="passengerName" placeholder="Ej. Juan Pérez" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-amber-400 font-medium">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nombre Completo del Pasajero</label>
+                <input type="text" id="passengerName" placeholder="Ej. Juan Pérez Martínez" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 font-medium transition">
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Ruta y Horario de Corrida</label>
-                <select id="scheduleSelect" onchange="loadOccupiedSeats()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ruta y Horario de Corrida</label>
+                <select id="scheduleSelect" onchange="loadOccupiedSeats()" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition">
                     <optgroup label="Teziutlán ➔ Puebla">
                         <option value="TEZ-PUE-0500" data-van="TOYOTA">05:00 AM | Teziutlán ➔ Puebla (Toyota)</option>
                         <option value="TEZ-PUE-0800" data-van="NISSAN">08:00 AM | Teziutlán ➔ Puebla (Nissan)</option>
@@ -44,59 +87,101 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-300 uppercase mb-1">Lugar de Bajada en Puebla</label>
-                <select id="stopSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-amber-400">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Lugar de Bajada en Puebla</label>
+                <select id="stopSelect" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition">
                     <option value="1">Parque Puebla (Calzada Zaragoza)</option>
                     <option value="2">Plaza Dorada (Bulevar 5 de Mayo)</option>
                 </select>
             </div>
         </div>
 
-        <!-- Leyenda de Colores de Asientos -->
-        <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 flex justify-around text-[11px] font-bold">
+        <!-- Leyenda de Colores -->
+        <div class="bg-slate-950/90 px-3 py-2.5 rounded-2xl border border-slate-800 flex justify-around text-[11px] font-bold">
             <div class="flex items-center gap-1.5">
-                <span class="w-3.5 h-3.5 rounded-lg bg-emerald-600 border border-emerald-400"></span>
+                <span class="w-3.5 h-3.5 rounded-md bg-emerald-600 border-t-2 border-emerald-300"></span>
                 <span class="text-slate-300">Disponible</span>
             </div>
             <div class="flex items-center gap-1.5">
-                <span class="w-3.5 h-3.5 rounded-lg bg-red-600 border border-red-400"></span>
+                <span class="w-3.5 h-3.5 rounded-md bg-red-600 border-t-2 border-red-300"></span>
                 <span class="text-slate-300">Reservado</span>
             </div>
             <div class="flex items-center gap-1.5">
-                <span class="w-3.5 h-3.5 rounded-lg bg-amber-500 border border-amber-300"></span>
+                <span class="w-3.5 h-3.5 rounded-md bg-amber-500 border-t-2 border-amber-200"></span>
                 <span class="text-amber-400">Tu Selección</span>
             </div>
         </div>
 
-        <!-- Contenedor del Layout de la Camioneta Estilo Silueta Vehicular Curva -->
+        <!-- Mapa de la Camioneta con Faros, Volante y Butacas -->
         <div>
-            <div class="flex justify-between items-center mb-3">
-                <span id="vanNameBadge" class="text-xs font-bold text-amber-400 uppercase tracking-wider">Unidad: Nissan Urvan</span>
-                <span id="selectedSeatLabel" class="text-xs text-slate-400 font-bold">Ninguno seleccionado</span>
+            <div class="flex justify-between items-center mb-2.5 px-1">
+                <span id="vanNameBadge" class="text-[11px] font-extrabold text-amber-400 uppercase tracking-wider">Unidad: Nissan Urvan</span>
+                <span id="selectedSeatLabel" class="text-xs text-slate-400 font-semibold">Ninguno seleccionado</span>
             </div>
 
-            <!-- Silueta Ovalada Curva de la Camioneta -->
-            <div class="relative bg-slate-950/90 p-5 rounded-t-[3.5rem] rounded-b-[2rem] border-2 border-slate-700 shadow-2xl flex flex-col items-center space-y-3.5 overflow-hidden">
-                <!-- Parabrisas Delantero Curvo -->
-                <div class="w-3/4 h-3 rounded-full bg-slate-800 border border-slate-600 mb-1 flex items-center justify-center">
-                    <span class="text-[8px] font-bold text-slate-400 tracking-widest uppercase">Parabrisas Frontal</span>
+            <div class="relative bg-slate-950 p-5 pt-4 rounded-t-[3.75rem] rounded-b-[2rem] border-2 border-slate-700/90 shadow-2xl flex flex-col items-center space-y-3.5 overflow-hidden">
+                <!-- Faros sutiles delanteros -->
+                <div class="w-full flex justify-between items-center px-6 -mb-1">
+                    <div class="w-9 h-2 rounded-full bg-amber-200/70 shadow-[0_0_12px_rgba(253,230,138,0.65)]"></div>
+                    <div class="w-9 h-2 rounded-full bg-amber-200/70 shadow-[0_0_12px_rgba(253,230,138,0.65)]"></div>
                 </div>
 
-                <div id="vanLayoutContainer" class="w-full flex flex-col items-center space-y-3">
-                    <!-- Se renderiza dinámicamente con JS -->
+                <!-- Parabrisas Frontal Curvo -->
+                <div class="w-4/5 h-3.5 rounded-full bg-gradient-to-b from-slate-700/60 to-slate-800/80 border border-slate-600/80 mb-1 flex items-center justify-center">
+                    <span class="text-[8px] font-bold text-slate-300 tracking-[0.2em] uppercase">Parabrisas</span>
                 </div>
+
+                <div id="vanLayoutContainer" class="w-full flex flex-col items-center space-y-3"></div>
             </div>
         </div>
 
-        <button onclick="confirmBooking()" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm shadow-xl shadow-amber-400/20">
+        <button onclick="confirmBooking()" class="w-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm shadow-xl shadow-amber-500/20 active:scale-[0.99]">
             Confirmar y Generar Pase QR
         </button>
 
-        <!-- Pase QR Resultados -->
-        <div id="qrResult" class="hidden mt-6 flex flex-col items-center bg-slate-950 p-5 rounded-2xl border border-slate-800 text-center shadow-2xl">
-            <p class="text-xs font-black text-amber-400 uppercase tracking-wider mb-3">🎟️ Pase Digital de Abordaje MOVEXA</p>
-            <div id="qrcode" class="bg-white p-3 rounded-xl mb-3 shadow-md"></div>
-            <p id="qrCodeText" class="text-xs text-slate-200 font-mono font-bold leading-relaxed"></p>
+        <!-- Pase Digital de Abordaje Estilo Boleto Real -->
+        <div id="qrResult" class="hidden mt-5 rounded-3xl overflow-hidden shadow-2xl border border-slate-700/80 bg-white text-slate-900">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between border-b border-slate-800">
+                <div>
+                    <p class="text-[10px] font-bold text-amber-400 uppercase tracking-widest">Pase Digital de Abordaje</p>
+                    <p id="ticketRouteBig" class="text-xl font-extrabold tracking-wide mt-0.5">TEZ ➔ PUE</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Asiento</p>
+                    <p id="ticketSeatBig" class="text-2xl font-extrabold text-amber-400 font-mono leading-none">#0</p>
+                </div>
+            </div>
+
+            <div class="px-5 py-4 bg-slate-50 grid grid-cols-2 gap-3 text-left text-xs border-b border-slate-200">
+                <div>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Pasajero</p>
+                    <p id="ticketPassenger" class="font-bold text-slate-900 truncate">—</p>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Horario</p>
+                    <p id="ticketTime" class="font-bold text-slate-900">—</p>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Bajada</p>
+                    <p id="ticketStop" class="font-bold text-slate-900">—</p>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Tarifa</p>
+                    <p class="font-bold text-emerald-700 font-mono">$200.00 MXN</p>
+                </div>
+            </div>
+
+            <div class="relative border-t-2 border-dashed border-slate-300 bg-white px-5 py-5 flex flex-col items-center text-center">
+                <div class="ticket-notch-left"></div>
+                <div class="ticket-notch-right"></div>
+
+                <div id="qrcode" class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm mb-2.5"></div>
+                <p id="ticketCode" class="font-mono font-bold text-sm text-slate-900 tracking-wider"></p>
+                <p class="text-[11px] text-slate-500 mt-1 mb-3">También enviado a tu WhatsApp. Preséntalo al abordar.</p>
+
+                <button type="button" onclick="downloadQrPass()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center gap-2">
+                    ⬇ Guardar Pase QR
+                </button>
+            </div>
         </div>
 
     </div>
@@ -109,8 +194,20 @@
 
         let selectedSeat = null;
         let occupiedSeats = [];
+        let lastQrDataUrl = '';
+        let lastTicketCode = '';
 
-        // Preseleccionar corrida según el botón que tocó el pasajero en WhatsApp
+        const driverBoxHtml = `
+            <div class="bg-slate-800/90 text-slate-300 text-[10px] py-2 px-2 rounded-xl font-bold uppercase text-center border border-slate-700 shadow flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"/>
+                    <circle cx="12" cy="12" r="2.5"/>
+                    <path d="M12 3v6.5M3.5 14l6-2M20.5 14l-6-2"/>
+                </svg>
+                <span>Chofer</span>
+            </div>
+        `;
+
         if (origenParam.includes('puebla')) {
             document.getElementById('scheduleSelect').value = 'PUE-TEZ-0500';
         } else if (origenParam.includes('teziutlan')) {
@@ -142,29 +239,29 @@
             const occupied = occupiedSeats;
 
             if (vanType === 'NISSAN') {
-                vanBadge.innerText = "Unidad Asignada: Nissan Urvan (13 Pasajeros)";
+                vanBadge.innerText = "Nissan Urvan · 13 Pasajeros";
                 container.innerHTML = `
                     <div class="w-full grid grid-cols-2 gap-4 items-center border-b border-slate-800 pb-2.5">
-                        <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase text-center border border-slate-700 shadow">Chofer</div>
+                        ${driverBoxHtml}
                         ${renderSeatBtn(1, occupied, "Copiloto #1")}
                     </div>
                     <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(2, occupied)}
                         ${renderSeatBtn(3, occupied)}
-                        <div class="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[9px] py-2 rounded-xl font-black uppercase tracking-wider flex items-center justify-center gap-1">
+                        <div class="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[9px] py-2.5 rounded-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-1">
                             🚪 Puerta
                         </div>
                     </div>
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(4, occupied)}
                         ${renderSeatBtn(5, occupied)}
-                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2.5">Pasillo</div>
                         ${renderSeatBtn(6, occupied)}
                     </div>
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
                         ${renderSeatBtn(7, occupied)}
                         ${renderSeatBtn(8, occupied)}
-                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2">Pasillo</div>
+                        <div class="text-slate-600 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-900/60 rounded-xl py-2.5">Pasillo</div>
                         ${renderSeatBtn(9, occupied)}
                     </div>
                     <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-800">
@@ -175,10 +272,10 @@
                     </div>
                 `;
             } else {
-                vanBadge.innerText = "Unidad Asignada: Toyota HiAce (15 Pasajeros)";
+                vanBadge.innerText = "Toyota HiAce · 15 Pasajeros";
                 container.innerHTML = `
                     <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center border-b border-slate-800 pb-2.5">
-                        <div class="bg-slate-800 text-slate-400 text-[10px] py-2.5 rounded-xl font-bold uppercase border border-slate-700 shadow">Chofer</div>
+                        ${driverBoxHtml}
                         ${renderSeatBtn(2, occupied)}
                         ${renderSeatBtn(1, occupied)}
                     </div>
@@ -213,26 +310,33 @@
             const isOccupied = occupiedList.includes(num);
             const labelText = label || `#${num}`;
             if (isOccupied) {
-                return `<button type="button" disabled class="p-2.5 rounded-xl bg-red-600 text-white font-bold opacity-80 cursor-not-allowed border border-red-400 shadow-inner">${labelText}</button>`;
-            } else {
-                return `<button type="button" onclick="selectSeat(${num})" id="seat-${num}" class="p-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition shadow-md">${labelText}</button>`;
+                return `
+                    <button type="button" disabled class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-red-600/90 border-t-red-300 text-white font-bold opacity-80 cursor-not-allowed shadow-inner flex flex-col items-center">
+                        <span class="seat-headrest bg-red-200"></span>
+                        <span>${labelText}</span>
+                    </button>`;
             }
+            return `
+                <button type="button" onclick="selectSeat(${num})" id="seat-${num}" class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-emerald-600 border-t-emerald-300 text-white font-bold hover:bg-emerald-500 transition shadow-md flex flex-col items-center">
+                    <span class="seat-headrest bg-emerald-200"></span>
+                    <span>${labelText}</span>
+                </button>`;
         }
 
         function selectSeat(num) {
             selectedSeat = num;
             document.querySelectorAll('[id^="seat-"]').forEach(btn => {
                 if(!btn.disabled) {
-                    btn.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-500', 'scale-105');
-                    btn.classList.add('bg-emerald-600');
+                    btn.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-500', 'border-t-amber-200', 'scale-105');
+                    btn.classList.add('bg-emerald-600', 'border-t-emerald-300');
                 }
             });
             const btn = document.getElementById(`seat-${num}`);
             if(btn && !btn.disabled) {
-                btn.classList.remove('bg-emerald-600');
-                btn.classList.add('bg-amber-500', 'ring-4', 'ring-amber-300', 'scale-105');
+                btn.classList.remove('bg-emerald-600', 'border-t-emerald-300');
+                btn.classList.add('bg-amber-500', 'border-t-amber-200', 'ring-4', 'ring-amber-300', 'scale-105');
             }
-            document.getElementById('selectedSeatLabel').innerText = `Asiento #${num} Seleccionado`;
+            document.getElementById('selectedSeatLabel').innerText = `Asiento #${num} seleccionado`;
         }
 
         async function confirmBooking() {
@@ -242,7 +346,9 @@
 
             const stopElem = document.getElementById('stopSelect');
             const stopId = stopElem.value;
-            const schedCode = document.getElementById('scheduleSelect').value;
+            const schedElem = document.getElementById('scheduleSelect');
+            const schedCode = schedElem.value;
+            const schedText = schedElem.options[schedElem.selectedIndex].text;
 
             const btnConfirm = document.querySelector('button[onclick="confirmBooking()"]');
             const originalText = btnConfirm.innerText;
@@ -269,16 +375,19 @@
                     return;
                 }
 
-                document.getElementById('qrResult').classList.remove('hidden');
-                const qrBox = document.getElementById('qrcode');
-                qrBox.innerHTML = `<img src="${data.qrDataUrl}" alt="Pase QR MOVEXA" class="w-44 h-44 mx-auto block" />`;
+                lastQrDataUrl = data.qrDataUrl;
+                lastTicketCode = data.codigo;
 
-                document.getElementById('qrCodeText').innerHTML = `
-                    <span class="text-amber-400 text-sm font-bold">Código: ${data.codigo}</span><br>
-                    <b>Pasajero:</b> ${name}<br>
-                    <b>Asiento:</b> #${data.asiento}<br>
-                    <b>Bajada:</b> ${data.bajada}
-                `;
+                const isPueblaOrigin = schedCode.startsWith('PUE-');
+                document.getElementById('ticketRouteBig').innerText = isPueblaOrigin ? 'PUE ➔ TEZ' : 'TEZ ➔ PUE';
+                document.getElementById('ticketSeatBig').innerText = `#${data.asiento}`;
+                document.getElementById('ticketPassenger').innerText = name;
+                document.getElementById('ticketTime').innerText = schedText.split('|')[0].trim();
+                document.getElementById('ticketStop').innerText = data.bajada;
+                document.getElementById('ticketCode').innerText = data.codigo;
+
+                document.getElementById('qrResult').classList.remove('hidden');
+                document.getElementById('qrcode').innerHTML = `<img src="${data.qrDataUrl}" alt="Pase QR MOVEXA" class="w-44 h-44 mx-auto block" />`;
 
                 document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
                 await loadOccupiedSeats();
@@ -288,6 +397,14 @@
                 btnConfirm.disabled = false;
                 btnConfirm.innerText = originalText;
             }
+        }
+
+        function downloadQrPass() {
+            if (!lastQrDataUrl) return;
+            const a = document.createElement('a');
+            a.href = lastQrDataUrl;
+            a.download = `Pase_MOVEXA_${lastTicketCode || 'QR'}.png`;
+            a.click();
         }
 
         loadOccupiedSeats();
