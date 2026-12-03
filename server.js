@@ -1,7 +1,7 @@
 /**
- * SERVIDOR WEBHOOK WHATSAPP CLOUD API, API SUPABASE & PANELES EN VIVO
+ * SERVIDOR WEBHOOK WHATSAPP CLOUD API, BLOQUEO TEMPORAL, SUPABASE & BOLETOS
  * Empresa: MOVEXA (Teziutlán ↔ Puebla)
- * Archivo: server.js - Sincronización completa WebView ↔ Supabase ↔ Paneles
+ * Archivo: server.js
  */
 
 require('dotenv').config();
@@ -10,10 +10,9 @@ const axios = require('axios');
 const QRCode = require('qrcode');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(express.static(__dirname));
 
-// CORS para permitir pruebas tanto desde onrender.com como desde archivos locales
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
@@ -34,6 +33,8 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
 const PRECIO_BOLETO = 200.00;
 const TARIFA_BOLETO = "$200.00 MXN";
+const HOLD_DURATION_MS = 3 * 60 * 1000;
+
 const DATOS_PAGO = `
 💳 *DATOS DE PAGO Y DEPÓSITO - MOVEXA*
 ---------------------------------------
@@ -45,7 +46,6 @@ const DATOS_PAGO = `
 ⚠️ *Nota:* Dispones de 30 minutos para enviar tu comprobante por este chat.
 `;
 
-// Mapa de códigos de corrida de la interfaz hacia (origen, destino, hora, unidad_id)
 const CORRIDA_MAP = {
     'TEZ-PUE-0500': { origen: 'Teziutlán', destino: 'Puebla', hora: '05:00:00', unidadId: 2, label: '05:00 AM (Teziutlán ➔ Puebla)' },
     'TEZ-PUE-0800': { origen: 'Teziutlán', destino: 'Puebla', hora: '08:00:00', unidadId: 1, label: '08:00 AM (Teziutlán ➔ Puebla)' },
@@ -58,6 +58,16 @@ const CORRIDA_MAP = {
     'PUE-TEZ-1700': { origen: 'Puebla', destino: 'Teziutlán', hora: '17:00:00', unidadId: 1, label: '05:00 PM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-2000': { origen: 'Puebla', destino: 'Teziutlán', hora: '20:00:00', unidadId: 2, label: '08:00 PM (Puebla ➔ Teziutlán)' }
 };
+
+const seatHolds = new Map();
+const ticketImages = new Map();
+
+function cleanExpiredHolds() {
+    const now = Date.now();
+    for (const [key, val] of seatHolds.entries()) {
+        if (val.expiresAt <= now) seatHolds.delete(key);
+    }
+}
 
 function getTodayMexico() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
@@ -121,13 +131,15 @@ async function getOrCreateViaje(scheduleCode, fecha) {
 }
 
 // =============================================================================
-// ENDPOINTS API PARA WEBVIEW, CHOFER Y PANEL DE DUEÑOS
+// ENDPOINTS API: DISPONIBILIDAD, BLOQUEO TEMPORAL, RESERVA Y BOLETOS
 // =============================================================================
 
 app.get('/api/asientos', async (req, res) => {
     try {
+        cleanExpiredHolds();
         const scheduleCode = req.query.corrida || 'TEZ-PUE-0500';
         const fecha = req.query.fecha || getTodayMexico();
+        const sessionId = req.query.sessionId || '';
         const viaje = await getOrCreateViaje(scheduleCode, fecha);
 
         const rResp = await axios.get(
@@ -135,23 +147,81 @@ app.get('/api/asientos', async (req, res) => {
             { headers: supaHeaders() }
         );
         const ocupados = (rResp.data || []).map(r => r.numero_asiento);
-        return res.json({ ok: true, viajeId: viaje.id, ocupados });
+
+        const prefix = `${fecha}_${scheduleCode}_`;
+        const retenidos = [];
+        for (const [key, val] of seatHolds.entries()) {
+            if (key.startsWith(prefix) && val.sessionId !== sessionId) {
+                const seatNum = Number(key.replace(prefix, ''));
+                if (!ocupados.includes(seatNum)) retenidos.push(seatNum);
+            }
+        }
+
+        return res.json({ ok: true, viajeId: viaje.id, ocupados, retenidos });
     } catch (err) {
         console.error('❌ Error en GET /api/asientos:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'No se pudo consultar disponibilidad' });
     }
 });
 
+app.post('/api/apartar-temporal', (req, res) => {
+    cleanExpiredHolds();
+    const { corrida, fecha, asiento, sessionId } = req.body;
+    if (!corrida || !asiento || !sessionId) {
+        return res.status(400).json({ ok: false, error: 'Datos incompletos.' });
+    }
+    const fechaViaje = fecha || getTodayMexico();
+    const key = `${fechaViaje}_${corrida}_${Number(asiento)}`;
+    const existing = seatHolds.get(key);
+
+    if (existing && existing.sessionId !== sessionId) {
+        return res.status(409).json({ ok: false, error: `El asiento #${asiento} está siendo seleccionado por otra persona en este momento.` });
+    }
+
+    const expiresAt = Date.now() + HOLD_DURATION_MS;
+    seatHolds.set(key, { sessionId, expiresAt });
+    return res.json({ ok: true, expiresAt });
+});
+
+app.post('/api/liberar-temporal', (req, res) => {
+    const { corrida, fecha, asientos, sessionId } = req.body;
+    const fechaViaje = fecha || getTodayMexico();
+    const list = Array.isArray(asientos) ? asientos : [asientos];
+    list.forEach(a => {
+        if (!a) return;
+        const key = `${fechaViaje}_${corrida}_${Number(a)}`;
+        const existing = seatHolds.get(key);
+        if (existing && (!sessionId || existing.sessionId === sessionId)) {
+            seatHolds.delete(key);
+        }
+    });
+    return res.json({ ok: true });
+});
+
 app.post('/api/reservar', async (req, res) => {
     try {
-        const { nombre, telefono, corrida, asiento, paradaId, fecha } = req.body;
-        if (!nombre || !corrida || !asiento) {
+        cleanExpiredHolds();
+        const { nombre, telefono, corrida, asiento, asientos, paradaId, fecha, sessionId } = req.body;
+        const seatList = Array.isArray(asientos) && asientos.length > 0
+            ? asientos.map(Number)
+            : (asiento ? [Number(asiento)] : []);
+
+        if (!nombre || !corrida || seatList.length === 0) {
             return res.status(400).json({ ok: false, error: 'Faltan datos obligatorios.' });
         }
 
         const fechaViaje = fecha || getTodayMexico();
+
+        for (const num of seatList) {
+            const key = `${fechaViaje}_${corrida}_${num}`;
+            const hold = seatHolds.get(key);
+            if (hold && sessionId && hold.sessionId !== sessionId) {
+                return res.status(409).json({ ok: false, error: `El asiento #${num} está apartado temporalmente por otro pasajero.` });
+            }
+        }
+
         const viaje = await getOrCreateViaje(corrida, fechaViaje);
-        const telLimpio = formatMexicanPhone(telefono || '') || ('SIN-TEL-' + Date.now());
+        const telLimpio = formatMexicanPhone(telefono || '') || ('LOCAL-' + Math.floor(100000 + Math.random() * 900000));
 
         let pasajeroId = null;
         if (telefono) {
@@ -176,7 +246,7 @@ app.post('/api/reservar', async (req, res) => {
             );
         }
 
-        const codigoReserva = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
+        const codigoBase = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
         const stopChoice = Number(paradaId) || 1;
         const stopName = stopChoice === 2 ? 'Plaza Dorada' : 'Parque Puebla';
         const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
@@ -190,50 +260,78 @@ app.post('/api/reservar', async (req, res) => {
             realStopId = pStop.data?.[0]?.id || null;
         } catch (_) {}
 
-        try {
-            await axios.post(
-                `${SUPABASE_BASE}/rest/v1/reservaciones`,
-                {
-                    codigo_reserva: codigoReserva,
-                    viaje_id: viaje.id,
-                    pasajero_id: pasajeroId,
-                    numero_asiento: Number(asiento),
-                    parada_descenso_id: realStopId,
-                    codigo_qr_token: codigoReserva,
-                    estatus_pago: 'PENDIENTE',
-                    estatus_abordaje: 'NO_ABORDADO'
-                },
-                { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
-            );
-        } catch (dbErr) {
-            const errData = dbErr.response?.data;
-            console.error('❌ Error Supabase al insertar reservación:', errData || dbErr.message);
-            if (errData?.code === '23505' && (errData?.details || errData?.message || '').includes('numero_asiento')) {
-                return res.status(409).json({ ok: false, error: `El asiento #${asiento} ya acaba de ser apartado. Elige otro.` });
+        for (let i = 0; i < seatList.length; i++) {
+            const num = seatList[i];
+            const codigoFila = i === 0 ? codigoBase : `${codigoBase}-${num}`;
+            try {
+                await axios.post(
+                    `${SUPABASE_BASE}/rest/v1/reservaciones`,
+                    {
+                        codigo_reserva: codigoFila,
+                        viaje_id: viaje.id,
+                        pasajero_id: pasajeroId,
+                        numero_asiento: num,
+                        parada_descenso_id: realStopId,
+                        codigo_qr_token: codigoBase,
+                        estatus_pago: 'PENDIENTE',
+                        estatus_abordaje: 'NO_ABORDADO'
+                    },
+                    { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+                );
+            } catch (dbErr) {
+                const errData = dbErr.response?.data;
+                console.error('❌ Error Supabase al insertar reservación:', errData || dbErr.message);
+                if (errData?.code === '23505' && (errData?.details || errData?.message || '').includes('numero_asiento')) {
+                    return res.status(409).json({ ok: false, error: `El asiento #${num} ya acaba de ser apartado. Elige otro.` });
+                }
+                return res.status(500).json({ ok: false, error: `Error de base de datos: ${errData?.message || dbErr.message}` });
             }
-            return res.status(500).json({ ok: false, error: `Error de base de datos: ${errData?.message || dbErr.message}` });
+            seatHolds.delete(`${fechaViaje}_${corrida}_${num}`);
         }
 
-        const qrDataUrl = await QRCode.toDataURL(codigoReserva, { width: 240, margin: 2 });
-
-        if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
-            const qrImageUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(codigoReserva)}`;
-            const caption = `🎫 *¡Reservación Confirmada - MOVEXA!*\n\n• *Código:* ${codigoReserva}\n• *Pasajero:* ${nombre.trim()}\n• *Corrida:* ${corridaInfo.label}\n• *Asiento:* #${asiento}\n• *Bajada:* ${stopName}\n• *Total:* ${TARIFA_BOLETO}\n\nPresenta este código QR al abordar tu camioneta.`;
-            sendImageMessage(telLimpio, qrImageUrl, caption).catch(() => {});
-        }
+        const qrDataUrl = await QRCode.toDataURL(codigoBase, { width: 240, margin: 2 });
 
         return res.json({
             ok: true,
-            codigo: codigoReserva,
+            codigo: codigoBase,
             qrDataUrl,
-            asiento: Number(asiento),
+            asientos: seatList,
             bajada: stopName,
-            horario: corridaInfo.label
+            horario: corridaInfo.label,
+            totalMXN: seatList.length * PRECIO_BOLETO
         });
     } catch (err) {
         console.error('❌ Error en POST /api/reservar:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'Error al guardar la reservación en Supabase.' });
     }
+});
+
+app.post('/api/enviar-boleto-wa', async (req, res) => {
+    try {
+        const { codigo, telefono, imageBase64, caption } = req.body;
+        if (!codigo || !imageBase64) return res.status(400).json({ ok: false });
+
+        const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+        ticketImages.set(codigo, Buffer.from(cleanBase64, 'base64'));
+        setTimeout(() => ticketImages.delete(codigo), 30 * 60 * 1000);
+
+        if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+            const telLimpio = formatMexicanPhone(telefono);
+            const ticketImageUrl = `https://proyecto-movexa.onrender.com/api/boleto-img/${encodeURIComponent(codigo)}`;
+            await sendImageMessage(telLimpio, ticketImageUrl, caption || `🎫 Tu boleto MOVEXA (${codigo})`);
+        }
+        return res.json({ ok: true });
+    } catch (err) {
+        console.error('❌ Error en POST /api/enviar-boleto-wa:', err.message);
+        return res.status(500).json({ ok: false });
+    }
+});
+
+app.get('/api/boleto-img/:codigo', (req, res) => {
+    const buf = ticketImages.get(req.params.codigo);
+    if (!buf) return res.status(404).send('Boleto expirado');
+    res.setHeader('Content-Type', 'image/png');
+    return res.send(buf);
 });
 
 app.get('/api/reservaciones', async (req, res) => {
@@ -297,8 +395,9 @@ app.post('/api/abordar', async (req, res) => {
         const { codigo } = req.body;
         if (!codigo) return res.status(400).json({ ok: false, error: 'Código requerido' });
 
+        const baseCode = codigo.split('-').slice(0, 2).join('-');
         const resp = await axios.patch(
-            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=eq.${encodeURIComponent(codigo)}`,
+            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*`,
             { estatus_abordaje: 'ABORDADO', estatus_pago: 'PAGADO' },
             { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
         );
@@ -306,7 +405,7 @@ app.post('/api/abordar', async (req, res) => {
         if (!resp.data || resp.data.length === 0) {
             return res.status(404).json({ ok: false, error: `No se encontró el boleto ${codigo}` });
         }
-        return res.json({ ok: true, reservacion: resp.data[0] });
+        return res.json({ ok: true, reservaciones: resp.data });
     } catch (err) {
         console.error('❌ Error en POST /api/abordar:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'Error al registrar abordaje.' });
@@ -394,14 +493,14 @@ app.post('/webhook', async (req, res) => {
                         await sendSeatLinkButton(
                             from,
                             '🚐 Reserva Teziutlán ➔ Puebla',
-                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para ver el mapa de la camioneta, elegir tu asiento y generar tu pase QR.`,
+                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para elegir fecha, horario y asientos.`,
                             `https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Teziutlan&phone=${from}`
                         );
                     } else if (buttonId === 'BTN_PUE_TEZ') {
                         await sendSeatLinkButton(
                             from,
                             '🚐 Reserva Puebla ➔ Teziutlán',
-                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para ver el mapa de la camioneta, elegir tu asiento y generar tu pase QR.`,
+                            `Costo oficial: *${TARIFA_BOLETO}*\n\nToca el botón de abajo para elegir fecha, horario y asientos.`,
                             `https://proyecto-movexa.onrender.com/webview_asientos.html?origen=Puebla&phone=${from}`
                         );
                     } else if (buttonId === 'BTN_PAGOS') {
@@ -420,21 +519,18 @@ app.post('/webhook', async (req, res) => {
 
 async function sendImageMessage(to, imageUrl, caption) {
     try {
-        console.log(`📤 Enviando imagen QR a Meta API para ${to}...`);
+        console.log(`📤 Enviando imagen de boleto a Meta API para ${to}...`);
         const resp = await axios.post(
             `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
             {
                 messaging_product: 'whatsapp',
                 to: to,
                 type: 'image',
-                image: {
-                    link: imageUrl,
-                    caption: caption
-                }
+                image: { link: imageUrl, caption: caption }
             },
             { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
         );
-        console.log(`✅ Imagen QR enviada a ${to} exitosamente:`, resp.data);
+        console.log(`✅ Boleto enviado a ${to} exitosamente:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendImageMessage):', err.response?.data || err.message);
     }
@@ -442,13 +538,12 @@ async function sendImageMessage(to, imageUrl, caption) {
 
 async function sendTextMessage(to, textBody) {
     try {
-        console.log(`📤 Enviando mensaje de texto a Meta API para ${to}...`);
         const resp = await axios.post(
             `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
             { messaging_product: 'whatsapp', to: to, type: 'text', text: { body: textBody } },
             { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
         );
-        console.log(`✅ Respuesta enviada a ${to} exitosamente:`, resp.data);
+        console.log(`✅ Respuesta enviada a ${to}:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API:', err.response?.data || err.message);
     }
@@ -456,7 +551,6 @@ async function sendTextMessage(to, textBody) {
 
 async function sendSeatLinkButton(to, headerText, bodyText, url) {
     try {
-        console.log(`📤 Enviando botón CTA URL a Meta API para ${to}...`);
         const resp = await axios.post(
             `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
             {
@@ -471,16 +565,13 @@ async function sendSeatLinkButton(to, headerText, bodyText, url) {
                     footer: { text: 'MOVEXA Transporte Express' },
                     action: {
                         name: 'cta_url',
-                        parameters: {
-                            display_text: 'Elegir mi asiento',
-                            url: url
-                        }
+                        parameters: { display_text: 'Elegir mis asientos', url: url }
                     }
                 }
             },
             { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
         );
-        console.log(`✅ Botón CTA URL enviado a ${to} exitosamente:`, resp.data);
+        console.log(`✅ Botón CTA URL enviado a ${to}:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendSeatLinkButton):', err.response?.data || err.message);
     }
@@ -488,7 +579,6 @@ async function sendSeatLinkButton(to, headerText, bodyText, url) {
 
 async function sendMainMenu(to) {
     try {
-        console.log(`📤 Enviando menú de botones interactivos a Meta API para ${to}...`);
         const resp = await axios.post(
             `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
             {
@@ -511,7 +601,7 @@ async function sendMainMenu(to) {
             },
             { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
         );
-        console.log(`✅ Menú interactivo enviado a ${to} exitosamente:`, resp.data);
+        console.log(`✅ Menú interactivo enviado a ${to}:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendMainMenu):', err.response?.data || err.message);
     }
