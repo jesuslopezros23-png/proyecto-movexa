@@ -23,8 +23,30 @@
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <style>
-        .seat-btn { position: relative; border-top-width: 4px; }
-        .seat-headrest { width: 58%; height: 4px; border-radius: 9999px; margin: 0 auto 3px auto; }
+        .seat-btn {
+            position: relative;
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+        }
+        .seat-arm-l, .seat-arm-r {
+            position: absolute;
+            top: 9px;
+            bottom: 9px;
+            width: 4px;
+            border-radius: 9999px;
+        }
+        .seat-arm-l { left: -3px; }
+        .seat-arm-r { right: -3px; }
+        .seat-back {
+            position: absolute;
+            bottom: 3px;
+            left: 8px;
+            right: 8px;
+            height: 4px;
+            border-radius: 9999px;
+            opacity: 0.55;
+        }
         .ticket-notch-left, .ticket-notch-right {
             position: absolute;
             width: 22px;
@@ -149,34 +171,43 @@
 
             <div class="bg-slate-50 px-2.5 py-2 rounded-2xl border border-slate-200 flex flex-wrap justify-around gap-2 text-[10px] font-bold">
                 <div class="flex items-center gap-1">
-                    <span class="w-3 h-3 rounded bg-white border-2 border-emerald-500"></span>
+                    <span class="w-3 h-3 rounded bg-lime-500 border border-lime-600"></span>
                     <span class="text-slate-600">Disponible</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3 h-3 rounded bg-amber-100 border-2 border-amber-400"></span>
+                    <span class="w-3 h-3 rounded bg-cyan-400 border border-cyan-500"></span>
+                    <span class="text-cyan-700">Tu Selección</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="w-3 h-3 rounded bg-amber-100 border border-amber-400"></span>
                     <span class="text-amber-700">En proceso</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3 h-3 rounded bg-rose-100 border-2 border-rose-300"></span>
-                    <span class="text-rose-500">Ocupado</span>
-                </div>
-                <div class="flex items-center gap-1">
-                    <span class="w-3 h-3 rounded bg-blue-600 border-2 border-blue-700"></span>
-                    <span class="text-blue-700">Tuyos</span>
+                    <span class="w-3 h-3 rounded bg-blue-600 border border-blue-700"></span>
+                    <span class="text-blue-700">Reservado</span>
                 </div>
             </div>
 
-            <div class="relative bg-slate-50 p-4 pt-3.5 rounded-t-[3.25rem] rounded-b-[1.75rem] border-2 border-slate-300 flex flex-col items-center space-y-3 overflow-hidden">
-                <div class="w-full flex justify-between items-center px-6 -mb-1">
-                    <div class="w-8 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></div>
-                    <div class="w-8 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></div>
-                </div>
+            <!-- Silueta Vehicular Vista Superior con Espejos y Llantas -->
+            <div class="relative mx-auto max-w-[290px] py-1">
+                <div class="absolute -left-2.5 top-11 w-3 h-5 bg-slate-700 rounded-l-lg border border-slate-800 shadow"></div>
+                <div class="absolute -right-2.5 top-11 w-3 h-5 bg-slate-700 rounded-r-lg border border-slate-800 shadow"></div>
+                <div class="absolute -left-1.5 top-20 w-2 h-9 bg-slate-800 rounded-l-md"></div>
+                <div class="absolute -right-1.5 top-20 w-2 h-9 bg-slate-800 rounded-r-md"></div>
+                <div class="absolute -left-1.5 bottom-12 w-2 h-9 bg-slate-800 rounded-l-md"></div>
+                <div class="absolute -right-1.5 bottom-12 w-2 h-9 bg-slate-800 rounded-r-md"></div>
 
-                <div class="w-4/5 h-3.5 rounded-full bg-gradient-to-b from-sky-200 to-sky-100 border border-sky-300 mb-1 flex items-center justify-center">
-                    <span class="text-[8px] font-extrabold text-sky-800 tracking-[0.2em] uppercase">Parabrisas</span>
-                </div>
+                <div class="relative bg-white p-4 pt-3 rounded-t-[2.75rem] rounded-b-[1.75rem] border-[3px] border-slate-600 shadow-lg flex flex-col items-center space-y-2.5">
+                    <div class="w-full bg-slate-100 rounded-t-[2rem] rounded-b-lg pt-2 pb-2 px-4 border border-slate-200 flex flex-col items-center">
+                        <div class="w-full flex justify-between items-center px-3 mb-1.5">
+                            <div class="w-7 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></div>
+                            <span class="text-[8px] font-extrabold text-slate-400 tracking-[0.2em] uppercase">Frente</span>
+                            <div class="w-7 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></div>
+                        </div>
+                    </div>
 
-                <div id="vanLayoutContainer" class="w-full flex flex-col items-center space-y-2.5"></div>
+                    <div id="vanLayoutContainer" class="w-full flex flex-col items-center space-y-2.5"></div>
+                </div>
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 flex justify-between items-center text-xs">
@@ -302,12 +333,14 @@
         let lastTicketCode = '';
 
         const driverBoxHtml = `
-            <div class="bg-slate-200 text-slate-700 text-[10px] py-2 px-2 rounded-xl font-extrabold uppercase text-center border border-slate-300 flex items-center justify-center gap-1.5">
-                <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>
+            <div class="seat-btn bg-amber-400 border-2 border-amber-500 text-slate-900 font-extrabold text-[9px] flex flex-col items-center justify-center shadow-sm">
+                <span class="seat-arm-l bg-slate-600"></span>
+                <span class="seat-arm-r bg-slate-600"></span>
+                <svg class="w-4 h-4 text-slate-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/>
                     <path d="M12 3v6.5M3.5 14l6-2M20.5 14l-6-2"/>
                 </svg>
-                <span>Chofer</span>
+                <span class="leading-none mt-0.5">Chofer</span>
             </div>
         `;
 
@@ -473,6 +506,10 @@
             updateSelectionSummary();
         }
 
+        const emptySlot = `<div class="w-[50px] h-[50px]"></div>`;
+        const aisleSlot = `<div class="w-[50px] h-[50px] flex items-center justify-center text-[8px] font-bold uppercase text-slate-300 tracking-wider">Pasillo</div>`;
+        const doorSlot = `<div class="w-[50px] h-[50px] rounded-xl bg-sky-50 border border-dashed border-sky-300 text-sky-600 text-[9px] font-extrabold uppercase flex flex-col items-center justify-center"><span>🚪</span><span>Puerta</span></div>`;
+
         function renderVehicleLayout() {
             const schedElem = document.getElementById('scheduleSelect');
             const selectedOpt = schedElem.options[schedElem.selectedIndex];
@@ -484,30 +521,31 @@
             if (vanType === 'NISSAN') {
                 vanBadge.innerText = "Nissan Urvan · 13 Pasajeros";
                 container.innerHTML = `
-                    <div class="w-full grid grid-cols-2 gap-4 items-center border-b border-slate-200 pb-2.5">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pb-2.5 border-b-2 border-slate-300">
                         ${driverBoxHtml}
-                        ${renderSeatBtn(1, "Copiloto #1")}
+                        ${emptySlot}
+                        ${emptySlot}
+                        ${renderSeatBtn(1, "#1")}
                     </div>
-                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pt-1">
                         ${renderSeatBtn(2)}
                         ${renderSeatBtn(3)}
-                        <div class="bg-sky-50 border border-sky-200 text-sky-700 text-[9px] py-2.5 rounded-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-1">
-                            🚪 Puerta
-                        </div>
+                        ${aisleSlot}
+                        ${doorSlot}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center">
                         ${renderSeatBtn(4)}
                         ${renderSeatBtn(5)}
-                        <div class="text-slate-400 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-200/60 rounded-xl py-2.5">Pasillo</div>
+                        ${aisleSlot}
                         ${renderSeatBtn(6)}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold items-center">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center">
                         ${renderSeatBtn(7)}
                         ${renderSeatBtn(8)}
-                        <div class="text-slate-400 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-200/60 rounded-xl py-2.5">Pasillo</div>
+                        ${aisleSlot}
                         ${renderSeatBtn(9)}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-200">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pt-2 border-t border-slate-200">
                         ${renderSeatBtn(10)}
                         ${renderSeatBtn(11)}
                         ${renderSeatBtn(12)}
@@ -517,29 +555,31 @@
             } else {
                 vanBadge.innerText = "Toyota HiAce · 15 Pasajeros";
                 container.innerHTML = `
-                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold items-center border-b border-slate-200 pb-2.5">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pb-2.5 border-b-2 border-slate-300">
                         ${driverBoxHtml}
+                        ${emptySlot}
                         ${renderSeatBtn(2)}
                         ${renderSeatBtn(1)}
                     </div>
-                    <div class="w-full grid grid-cols-3 gap-2 text-center text-xs font-bold">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pt-1">
                         ${renderSeatBtn(3)}
                         ${renderSeatBtn(4)}
                         ${renderSeatBtn(5)}
+                        ${doorSlot}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center">
                         ${renderSeatBtn(6)}
                         ${renderSeatBtn(7)}
-                        <div class="text-slate-400 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-200/60 rounded-xl">Pasillo</div>
+                        ${aisleSlot}
                         ${renderSeatBtn(8)}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center">
                         ${renderSeatBtn(9)}
                         ${renderSeatBtn(10)}
-                        <div class="text-slate-400 text-[9px] flex items-center justify-center font-bold italic uppercase bg-slate-200/60 rounded-xl">Pasillo</div>
+                        ${aisleSlot}
                         ${renderSeatBtn(11)}
                     </div>
-                    <div class="w-full grid grid-cols-4 gap-2 text-center text-xs font-bold pt-2 border-t border-slate-200">
+                    <div class="w-full grid grid-cols-4 gap-2 justify-items-center pt-2 border-t border-slate-200">
                         ${renderSeatBtn(12)}
                         ${renderSeatBtn(13)}
                         ${renderSeatBtn(14)}
@@ -553,28 +593,36 @@
             const labelText = label || `#${num}`;
             if (occupiedSeats.includes(num)) {
                 return `
-                    <button type="button" disabled class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-rose-100 border-2 border-rose-200 border-t-rose-300 text-rose-400 font-bold cursor-not-allowed flex flex-col items-center">
-                        <span class="seat-headrest bg-rose-300"></span>
+                    <button type="button" disabled class="seat-btn bg-blue-600 border-2 border-blue-700 text-white font-extrabold text-xs cursor-not-allowed flex items-center justify-center opacity-85 shadow-sm">
+                        <span class="seat-arm-l bg-slate-500"></span>
+                        <span class="seat-arm-r bg-slate-500"></span>
+                        <span class="seat-back bg-blue-900"></span>
                         <span>${labelText}</span>
                     </button>`;
             }
             if (heldByOthers.includes(num)) {
                 return `
-                    <button type="button" disabled title="En proceso por otro pasajero" class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-amber-100 border-2 border-amber-300 border-t-amber-400 text-amber-700 font-bold cursor-not-allowed flex flex-col items-center">
-                        <span class="seat-headrest bg-amber-400"></span>
-                        <span>🔒 ${labelText}</span>
+                    <button type="button" disabled title="En proceso por otro pasajero" class="seat-btn bg-amber-100 border-2 border-amber-400 text-amber-800 font-extrabold text-[11px] cursor-not-allowed flex items-center justify-center shadow-sm">
+                        <span class="seat-arm-l bg-amber-500"></span>
+                        <span class="seat-arm-r bg-amber-500"></span>
+                        <span class="seat-back bg-amber-500"></span>
+                        <span>🔒${num}</span>
                     </button>`;
             }
             if (selectedSeats.includes(num)) {
                 return `
-                    <button type="button" onclick="toggleSeat(${num})" id="seat-${num}" class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-blue-600 border-2 border-blue-700 border-t-sky-300 text-white font-extrabold ring-4 ring-blue-500/25 scale-105 transition shadow-md flex flex-col items-center">
-                        <span class="seat-headrest bg-sky-200"></span>
+                    <button type="button" onclick="toggleSeat(${num})" id="seat-${num}" class="seat-btn bg-cyan-400 border-2 border-cyan-500 text-slate-900 font-extrabold text-xs ring-4 ring-cyan-400/30 scale-105 transition flex items-center justify-center shadow-md">
+                        <span class="seat-arm-l bg-slate-600"></span>
+                        <span class="seat-arm-r bg-slate-600"></span>
+                        <span class="seat-back bg-cyan-700"></span>
                         <span>${labelText}</span>
                     </button>`;
             }
             return `
-                <button type="button" onclick="toggleSeat(${num})" id="seat-${num}" class="seat-btn pt-1.5 pb-2 px-2 rounded-t-2xl rounded-b-xl bg-white border-2 border-emerald-500 border-t-emerald-600 text-emerald-700 font-bold hover:bg-emerald-50 transition shadow-sm flex flex-col items-center">
-                    <span class="seat-headrest bg-emerald-400"></span>
+                <button type="button" onclick="toggleSeat(${num})" id="seat-${num}" class="seat-btn bg-lime-500 hover:bg-lime-400 border-2 border-lime-600 text-white font-extrabold text-xs transition flex items-center justify-center shadow-sm">
+                    <span class="seat-arm-l bg-slate-600"></span>
+                    <span class="seat-arm-r bg-slate-600"></span>
+                    <span class="seat-back bg-lime-800"></span>
                     <span>${labelText}</span>
                 </button>`;
         }
