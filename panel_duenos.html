@@ -87,8 +87,8 @@
                 <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-xs bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold px-3 py-2 rounded-xl transition">
                     Ver datos de prueba
                 </button>
-                <button onclick="exportReport()" class="bg-white hover:bg-sky-50 text-blue-700 font-extrabold px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-md">
-                    ⬇ Exportar Excel (CSV)
+                <button onclick="exportToGoogleSheets()" id="sheetsBtn" class="bg-white hover:bg-sky-50 text-blue-700 font-extrabold px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-md">
+                    📊 Enviar a Google Sheets
                 </button>
                 <button onclick="lockOwnerPanel()" class="text-xs bg-slate-900/30 hover:bg-slate-900/50 border border-white/20 text-white font-bold px-3 py-2 rounded-xl transition" title="Bloquear panel">
                     🔒 Salir
@@ -519,29 +519,41 @@
             }
         }
 
-        function exportReport() {
+        async function exportToGoogleSheets() {
             if (currentReservations.length === 0) {
-                alert("No hay reservaciones para exportar en esta fecha.");
+                alert("No hay reservaciones para enviar en esta fecha.");
                 return;
             }
             const fecha = document.getElementById('datePicker').value;
-            const abordados = currentReservations.filter(r => r.abordaje === 'ABORDADO').length;
-            const comisionTotal = abordados * COMISION_POR_BOLETO;
-            const cobradoTotal = abordados * precioBoleto;
+            const btn = document.getElementById('sheetsBtn');
+            btn.disabled = true;
+            btn.innerText = '⏳ Enviando a Sheets...';
 
-            const headers = "Fecha,Codigo,Pasajero,Corrida,Asiento,Bajada,Abordaje,Comision_Sistema\n";
-            const rows = currentReservations.map(r => {
-                const com = r.abordaje === 'ABORDADO' ? '$5.00' : '$0.00';
-                return `"${fecha}","${r.codigo}","${r.pasajero}","${r.corrida}","${r.asiento}","${r.bajada}","${r.abordaje}","${com}"`;
-            }).join("\n");
-            const footer = `\n\nRESUMEN DEL DIA ${fecha},Boletos Abordados: ${abordados},Cobrado MOVEXA: $${cobradoTotal.toFixed(2)},Comision Sistema ($5 c/u): $${comisionTotal.toFixed(2)},Libre MOVEXA: $${(cobradoTotal - comisionTotal).toFixed(2)}`;
-
-            const blob = new Blob([headers + rows + footer], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `corte_movexa_${fecha}.csv`;
-            a.click();
+            try {
+                const resp = await fetch(`${API_BASE}/api/exportar-sheets`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fecha,
+                        precioBoleto,
+                        reservaciones: currentReservations
+                    })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    if (data.sheetUrl) {
+                        window.open(data.sheetUrl, '_blank');
+                    }
+                    alert(`✅ Corte del ${fecha} guardado en Google Sheets.`);
+                } else {
+                    alert(data.error || 'No se pudo enviar a Google Sheets.');
+                }
+            } catch (e) {
+                alert('Error de conexión al enviar a Google Sheets.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '📊 Enviar a Google Sheets';
+            }
         }
 
         initDates();
