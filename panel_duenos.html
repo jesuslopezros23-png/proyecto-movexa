@@ -23,6 +23,44 @@
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-12">
 
+    <!-- Pantalla de Bloqueo PIN para Dueños -->
+    <div id="ownerPinOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-800 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-blue-700/25">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">Panel de Dueños</h2>
+                <p class="text-xs text-slate-500 mt-1">Ingresa tu PIN de acceso para ver ingresos y comisiones</p>
+            </div>
+            <input type="password" inputmode="numeric" maxlength="10" id="ownerPinInput" placeholder="••••" onkeydown="if(event.key==='Enter') unlockOwnerPanel()" class="w-full text-center text-2xl tracking-[0.5em] font-mono font-bold bg-slate-50 border-2 border-slate-200 rounded-2xl py-3 px-4 focus:outline-none focus:border-blue-600">
+            <p id="ownerPinError" class="hidden text-xs font-bold text-rose-600"></p>
+            <button type="button" onclick="unlockOwnerPanel()" id="ownerPinBtn" class="w-full bg-gradient-to-r from-blue-700 to-sky-500 hover:from-blue-800 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl text-sm uppercase tracking-wider shadow-lg shadow-blue-600/25 transition">
+                Desbloquear Panel
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Clave Maestra para Reiniciar Día -->
+    <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-rose-200 space-y-4">
+            <div class="text-center space-y-1">
+                <span class="inline-block bg-rose-100 text-rose-700 text-[11px] font-extrabold px-3 py-1 rounded-full uppercase">Acción Irreversible</span>
+                <h3 class="text-lg font-extrabold text-slate-900 pt-1">Reiniciar Día a $0.00</h3>
+                <p class="text-xs text-slate-500" id="resetModalDesc">Se borrarán las reservaciones del día seleccionado.</p>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Clave Maestra de Reinicio</label>
+                <input type="password" inputmode="numeric" maxlength="12" id="resetPinInput" placeholder="••••" onkeydown="if(event.key==='Enter') confirmResetWithPin()" class="w-full text-center text-xl tracking-[0.4em] font-mono font-bold bg-slate-50 border-2 border-slate-200 rounded-2xl py-2.5 px-4 focus:outline-none focus:border-rose-500">
+                <p id="resetPinError" class="hidden text-xs font-bold text-rose-600 mt-1.5 text-center"></p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeResetModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">Cancelar</button>
+                <button type="button" onclick="confirmResetWithPin()" id="confirmResetBtn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs transition shadow-sm">Confirmar Reinicio</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Header Azul Ejecutivo (Mismo diseño que Selector y Chofer) -->
     <div class="w-full bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white pt-6 pb-16 px-4 md:px-8 shadow-lg">
         <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -43,8 +81,8 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                <button onclick="resetTodayReservations()" class="text-xs bg-rose-500/90 hover:bg-rose-600 text-white font-bold px-3 py-2 rounded-xl transition shadow-sm">
-                    Reiniciar día a $0
+                <button onclick="openResetModal()" class="text-xs bg-white/10 hover:bg-rose-500/90 border border-white/20 text-white font-bold px-3 py-2 rounded-xl transition">
+                    🔒 Reiniciar día
                 </button>
                 <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-xs bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold px-3 py-2 rounded-xl transition">
                     Ver datos de prueba
@@ -52,13 +90,16 @@
                 <button onclick="exportReport()" class="bg-white hover:bg-sky-50 text-blue-700 font-extrabold px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-md">
                     ⬇ Exportar Excel (CSV)
                 </button>
+                <button onclick="lockOwnerPanel()" class="text-xs bg-slate-900/30 hover:bg-slate-900/50 border border-white/20 text-white font-bold px-3 py-2 rounded-xl transition" title="Bloquear panel">
+                    🔒 Salir
+                </button>
             </div>
         </div>
     </div>
 
     <div class="max-w-6xl mx-auto px-4 md:px-8 -mt-10 space-y-5">
 
-        <!-- Tarjeta 1: Selector de Día (Sin Miércoles) -->
+        <!-- Tarjeta 1: Selector de Día (Sin Miércoles, igual que Chofer y Selector) -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 md:p-5 shadow-xl shadow-blue-900/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mb-1.5">
@@ -73,20 +114,23 @@
             </div>
         </div>
 
-        <!-- Tarjeta 2: Cuentas Claras del Día -->
+        <!-- Tarjeta 2: Cuentas Claras del Día (Cobrados vs Pendientes + Tu Parte de $5) -->
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <!-- Dinero Real Cobrado (Abordados) -->
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
                 <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Ingresos Cobrados (Abordados)</p>
                 <p class="text-3xl font-extrabold text-emerald-600 font-mono tabular-nums" id="kpiCobrado">$0.00 MXN</p>
                 <p class="text-[11px] text-slate-500 font-medium" id="kpiCobradoSub">0 boletos confirmados al abordar</p>
             </div>
 
+            <!-- Reservados Aún Pendientes -->
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
                 <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Por Cobrar / No Abordados</p>
                 <p class="text-3xl font-extrabold text-amber-500 font-mono tabular-nums" id="kpiPendiente">$0.00 MXN</p>
                 <p class="text-[11px] text-slate-500 font-medium" id="kpiPendienteSub">0 boletos pendientes (no generan comisión)</p>
             </div>
 
+            <!-- Tu Parte: $5.00 MXN por boleto SÍ abordado -->
             <div class="bg-gradient-to-br from-blue-700 to-blue-900 text-white p-5 rounded-3xl shadow-xl shadow-blue-900/15 space-y-1 border border-blue-600">
                 <div class="flex items-center justify-between">
                     <p class="text-[11px] text-sky-200 font-bold uppercase tracking-wider">Comisión Sistema ($5 c/u)</p>
@@ -96,6 +140,7 @@
                 <p class="text-[11px] text-sky-100 font-medium" id="kpiComisionSub">0 boletos abordados × $5.00 MXN</p>
             </div>
 
+            <!-- Libre para MOVEXA -->
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
                 <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Libre para MOVEXA</p>
                 <p class="text-3xl font-extrabold text-blue-700 font-mono tabular-nums" id="kpiNeto">$0.00 MXN</p>
@@ -320,6 +365,7 @@
             document.getElementById('kpiNeto').innerText = formatMXN(neto);
             document.getElementById('kpiNetoSub').innerText = `Cobrados menos $${comision.toFixed(2)} de comisión`;
 
+            // Desglose por unidad
             const u1All = currentReservations.filter(r => r.unidadId === 1);
             const u1Abord = u1All.filter(r => r.abordaje === 'ABORDADO');
             const u1Pend = u1All.length - u1Abord.length;
@@ -381,20 +427,95 @@
             });
         }
 
-        async function resetTodayReservations() {
-            const fecha = document.getElementById('datePicker').value;
-            if (!confirm(`¿Seguro que quieres borrar todas las reservaciones del ${fecha} para dejar el día en $0.00?`)) return;
+        async function unlockOwnerPanel() {
+            const pin = document.getElementById('ownerPinInput').value.trim();
+            const errEl = document.getElementById('ownerPinError');
+            const btn = document.getElementById('ownerPinBtn');
+            errEl.classList.add('hidden');
+            if (!pin) {
+                errEl.innerText = 'Ingresa el PIN de acceso.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerText = 'Verificando...';
             try {
-                const resp = await fetch(`${API_BASE}/api/reservaciones?fecha=${encodeURIComponent(fecha)}`, { method: 'DELETE' });
+                const resp = await fetch(`${API_BASE}/api/auth/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'owner', pin })
+                });
                 const data = await resp.json();
                 if (data.ok) {
+                    sessionStorage.setItem('movexa_owner_unlocked', 'true');
+                    document.getElementById('ownerPinOverlay').classList.add('hidden');
+                    document.getElementById('ownerPinInput').value = '';
+                    loadDashboardData();
+                } else {
+                    errEl.innerText = data.error || 'PIN incorrecto.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                errEl.innerText = 'Error de conexión con el servidor.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Desbloquear Panel';
+            }
+        }
+
+        function lockOwnerPanel() {
+            sessionStorage.removeItem('movexa_owner_unlocked');
+            document.getElementById('ownerPinOverlay').classList.remove('hidden');
+            document.getElementById('ownerPinInput').focus();
+        }
+
+        function openResetModal() {
+            const fecha = document.getElementById('datePicker').value;
+            document.getElementById('resetModalDesc').innerText = `Se borrarán todas las reservaciones del ${fecha} para dejar el día en $0.00.`;
+            document.getElementById('resetPinInput').value = '';
+            document.getElementById('resetPinError').classList.add('hidden');
+            document.getElementById('resetModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('resetPinInput').focus(), 100);
+        }
+
+        function closeResetModal() {
+            document.getElementById('resetModal').classList.add('hidden');
+        }
+
+        async function confirmResetWithPin() {
+            const fecha = document.getElementById('datePicker').value;
+            const pin = document.getElementById('resetPinInput').value.trim();
+            const errEl = document.getElementById('resetPinError');
+            const btn = document.getElementById('confirmResetBtn');
+            errEl.classList.add('hidden');
+            if (!pin) {
+                errEl.innerText = 'Ingresa la clave maestra.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerText = 'Reiniciando...';
+            try {
+                const resp = await fetch(`${API_BASE}/api/reservaciones?fecha=${encodeURIComponent(fecha)}`, {
+                    method: 'DELETE',
+                    headers: { 'x-reset-pin': pin }
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    closeResetModal();
                     await loadDashboardData();
                     alert('Día reiniciado a $0.00.');
                 } else {
-                    alert(data.error || 'No se pudo reiniciar.');
+                    errEl.innerText = data.error || 'Clave incorrecta.';
+                    errEl.classList.remove('hidden');
                 }
             } catch (e) {
-                alert('Error de conexión al reiniciar.');
+                errEl.innerText = 'Error de conexión al reiniciar.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Confirmar Reinicio';
             }
         }
 
@@ -424,8 +545,15 @@
         }
 
         initDates();
-        loadDashboardData();
-        setInterval(() => { if (!isDemoMode) loadDashboardData(); }, 15000);
+        if (sessionStorage.getItem('movexa_owner_unlocked') === 'true') {
+            document.getElementById('ownerPinOverlay').classList.add('hidden');
+            loadDashboardData();
+        }
+        setInterval(() => {
+            if (!isDemoMode && sessionStorage.getItem('movexa_owner_unlocked') === 'true') {
+                loadDashboardData();
+            }
+        }, 15000);
     </script>
 </body>
 </html>

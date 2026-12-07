@@ -22,163 +22,388 @@
     </script>
     <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
-<body class="bg-slate-950 text-white min-h-screen p-3 sm:p-5 font-sans antialiased">
-    <div class="max-w-md mx-auto space-y-4">
+<body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-10">
 
-        <!-- Header Chofer MOVEXA -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center shadow-xl">
+    <!-- Pantalla de Bloqueo PIN para Choferes (Offline-friendly tras 1er acceso) -->
+    <div id="driverPinOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-800 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-blue-700/25">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">App del Chofer</h2>
+                <p class="text-xs text-slate-500 mt-1">Ingresa el PIN de operador para ver el manifiesto y escanear boletos</p>
+            </div>
+            <input type="password" inputmode="numeric" maxlength="10" id="driverPinInput" placeholder="••••" onkeydown="if(event.key==='Enter') unlockDriverApp()" class="w-full text-center text-2xl tracking-[0.5em] font-mono font-bold bg-slate-50 border-2 border-slate-200 rounded-2xl py-3 px-4 focus:outline-none focus:border-blue-600">
+            <p id="driverPinError" class="hidden text-xs font-bold text-rose-600"></p>
+            <button type="button" onclick="unlockDriverApp()" id="driverPinBtn" class="w-full bg-gradient-to-r from-blue-700 to-sky-500 hover:from-blue-800 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl text-sm uppercase tracking-wider shadow-lg shadow-blue-600/25 transition">
+                Entrar a Ruta
+            </button>
+        </div>
+    </div>
+
+    <!-- Header Azul (Mismo diseño que Selector de Asientos) -->
+    <div class="w-full bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white pt-5 pb-14 px-4 shadow-lg">
+        <div class="max-w-md mx-auto flex justify-between items-center gap-2">
             <div class="flex items-center gap-2.5">
-                <svg class="w-8 h-8 text-amber-400 shrink-0" viewBox="0 0 36 36" fill="none">
-                    <rect x="2" y="6" width="32" height="24" rx="8" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2"/>
-                    <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
+                <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6 text-white" viewBox="0 0 36 36" fill="none">
+                        <rect x="2" y="6" width="32" height="24" rx="8" stroke="currentColor" stroke-width="2.4"/>
+                        <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
                 <div>
-                    <h1 class="text-lg font-extrabold tracking-wider text-white">MOV<span class="text-amber-400">EXA</span> <span class="text-xs font-bold text-slate-400">CHOFER</span></h1>
-                    <p class="text-[11px] text-slate-400 font-medium">Control de Abordaje &amp; Paradas</p>
+                    <h1 class="text-lg font-extrabold tracking-wider leading-none">MOVEXA <span class="text-sky-200 text-xs font-bold">CHOFER</span></h1>
+                    <p class="text-[11px] text-sky-100 mt-0.5">Abordaje y Control de Ruta</p>
                 </div>
             </div>
-            <div class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                En Línea
-            </div>
-        </div>
 
-        <!-- Selector de Viaje Activo -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
-            <div class="flex justify-between items-center">
-                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Corrida</label>
-                <button onclick="toggleDemoData()" id="demoToggleBtn" class="text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-bold px-2.5 py-1 rounded-lg hover:bg-slate-700 transition">
-                    Ver datos de prueba
+            <div class="flex items-center gap-1.5 shrink-0">
+                <div id="netBadge" class="bg-emerald-400/20 border border-emerald-300/40 text-white text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                    <span id="netText">En Línea</span>
+                </div>
+                <button type="button" onclick="lockDriverApp()" class="bg-slate-900/30 hover:bg-slate-900/50 border border-white/25 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full transition" title="Bloquear app">
+                    🔒
                 </button>
             </div>
-            <select id="tripSelect" onchange="loadPassengers()" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400">
-                <optgroup label="Teziutlán ➔ Puebla">
-                    <option value="1">05:00 AM | Teziutlán ➔ Puebla</option>
-                    <option value="2">08:00 AM | Teziutlán ➔ Puebla</option>
-                    <option value="3">11:00 AM | Teziutlán ➔ Puebla</option>
-                    <option value="4">08:00 PM | Teziutlán ➔ Puebla</option>
-                </optgroup>
-                <optgroup label="Puebla ➔ Teziutlán">
-                    <option value="5">05:00 AM | Puebla ➔ Teziutlán</option>
-                    <option value="6">08:00 AM | Puebla ➔ Teziutlán</option>
-                    <option value="7">11:00 AM | Puebla ➔ Teziutlán</option>
-                    <option value="8">02:00 PM | Puebla ➔ Teziutlán</option>
-                    <option value="9">05:00 PM | Puebla ➔ Teziutlán</option>
-                    <option value="10">08:00 PM | Puebla ➔ Teziutlán</option>
-                </optgroup>
-            </select>
+        </div>
+    </div>
+
+    <div class="max-w-md mx-auto px-3.5 -mt-8 space-y-4">
+
+        <!-- Tarjeta 1: Unidad del Chofer, Día (sin miércoles) y Corrida Específica -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3.5">
+            <!-- Selector de Chofer / Unidad -->
+            <div>
+                <div class="flex justify-between items-center mb-1.5">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tu Unidad Asignada</label>
+                    <button onclick="syncOfflineQueue(true)" id="syncBtn" class="hidden text-[10px] bg-amber-100 text-amber-800 border border-amber-300 font-extrabold px-2.5 py-0.5 rounded-full">
+                        🔄 Sincronizar (<span id="pendingSyncCount">0</span>)
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="selectUnit(1)" id="btnUnit1" class="py-2.5 px-3 rounded-2xl border-2 text-xs font-extrabold transition text-center">
+                        🚐 Urvan #1<br><span class="text-[10px] font-semibold opacity-80">Nissan (13 pax)</span>
+                    </button>
+                    <button type="button" onclick="selectUnit(2)" id="btnUnit2" class="py-2.5 px-3 rounded-2xl border-2 text-xs font-extrabold transition text-center">
+                        🚐 Urvan #2<br><span class="text-[10px] font-semibold opacity-80">Toyota (15 pax)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Selector de Día (Excluye Miércoles) -->
+            <div>
+                <div class="flex justify-between items-center mb-1.5">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Día de Trabajo (Sin Miércoles)</label>
+                    <span class="text-[10px] font-bold text-rose-500">Mié: Descanso</span>
+                </div>
+                <div id="dayPills" class="flex gap-2 overflow-x-auto pb-1"></div>
+                <input type="date" id="dateSelect" onchange="handleDateChange()" class="mt-1.5 w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500">
+            </div>
+
+            <!-- Corrida Exclusiva de la Unidad Elegida -->
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horario y Ruta Exacta</label>
+                <select id="tripSelect" onchange="renderManifest()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            </div>
         </div>
 
-        <!-- Botón y Contenedor del Escáner QR -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 text-center">
-            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold py-3.5 rounded-xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+        <!-- Tarjeta 2: Escáner QR con Confirmación Manual -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3 text-center">
+            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2m4-5h10"/></svg>
-                <span id="scanBtnText">Activar Escáner de Cámara</span>
+                <span id="scanBtnText">Escanear Boleto QR</span>
             </button>
 
-            <div id="qrScannerContainer" class="hidden overflow-hidden rounded-xl border-2 border-emerald-500">
+            <div id="qrScannerContainer" class="hidden overflow-hidden rounded-2xl border-2 border-blue-500">
                 <div id="reader" class="w-full bg-black"></div>
             </div>
 
-            <div id="scanResult" class="hidden p-4 rounded-xl border text-left space-y-1"></div>
+            <div id="scanResult" class="hidden p-3.5 rounded-2xl border text-left space-y-1"></div>
         </div>
 
-        <!-- Resumen de Paradas de Descenso en Puebla -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-            <h2 class="text-xs font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                📍 Descensos en Puebla
+        <!-- Tarjeta 3: Resumen de Bajadas de ESTA Corrida -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
+            <h2 class="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
+                📍 Bajadas de Esta Corrida
             </h2>
 
-            <div class="grid grid-cols-2 gap-3">
-                <div class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl text-center">
-                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Parque Puebla</p>
-                    <p class="text-3xl font-extrabold text-emerald-400 font-mono mt-0.5" id="countParquePuebla">0</p>
-                    <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
+            <div class="grid grid-cols-2 gap-3" id="stopsGrid">
+                <div class="bg-sky-50 border border-sky-200 p-3 rounded-2xl text-center">
+                    <p class="text-[10px] text-sky-700 font-bold uppercase tracking-wider">Parque Puebla</p>
+                    <p class="text-3xl font-extrabold text-blue-700 font-mono mt-0.5" id="countParquePuebla">0</p>
+                    <p class="text-[10px] text-slate-500">Pasajeros</p>
                 </div>
-                <div class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl text-center">
-                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Plaza Dorada</p>
-                    <p class="text-3xl font-extrabold text-blue-400 font-mono mt-0.5" id="countPlazaDorada">0</p>
-                    <p class="text-[10px] text-slate-500">Pasajeros a bajar</p>
+                <div class="bg-blue-50 border border-blue-200 p-3 rounded-2xl text-center">
+                    <p class="text-[10px] text-blue-700 font-bold uppercase tracking-wider">Plaza Dorada</p>
+                    <p class="text-3xl font-extrabold text-blue-900 font-mono mt-0.5" id="countPlazaDorada">0</p>
+                    <p class="text-[10px] text-slate-500">Pasajeros</p>
                 </div>
             </div>
         </div>
 
-        <!-- Manifiesto de Asistencia -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <!-- Tarjeta 4: Manifiesto Exclusivo de Esta Fecha + Unidad + Horario -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
             <div class="flex justify-between items-center">
-                <h2 class="text-xs font-extrabold text-slate-300 uppercase tracking-wider">Manifiesto de Pasajeros</h2>
-                <span class="text-xs text-emerald-400 font-bold font-mono" id="passengerCountText">0 / 14 Abordados</span>
+                <div>
+                    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Lista de Pasajeros</h2>
+                    <p class="text-[10px] text-slate-400" id="cacheStatusText">Guardado para usar sin señal</p>
+                </div>
+                <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold font-mono px-2.5 py-1 rounded-full" id="passengerCountText">0 / 13</span>
             </div>
 
-            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-64 overflow-y-auto pr-1"></div>
+            <div id="passengerList" class="space-y-2 text-xs font-medium max-h-72 overflow-y-auto pr-1"></div>
         </div>
 
     </div>
 
+    <!-- Modal Emergente de Confirmación ANTES de validar el abordaje -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <p class="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Verificar Boleto Antes de Abordar</p>
+                    <h3 class="text-lg font-extrabold text-slate-900 font-mono" id="modalCodigo">MOVEXA-000000</h3>
+                </div>
+                <span id="modalSeatBadge" class="bg-blue-600 text-white font-mono font-extrabold text-sm px-3 py-1.5 rounded-xl">#0</span>
+            </div>
+
+            <div id="modalMismatchWarn" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold p-3 rounded-2xl">
+                ⚠️ Atención: Este boleto pertenece a otra corrida u otro día (<span id="modalOtherTrip"></span>).
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold uppercase">Pasajero:</span>
+                    <span class="font-extrabold text-slate-900" id="modalPasajero">—</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold uppercase">Asientos:</span>
+                    <span class="font-extrabold text-blue-700 font-mono" id="modalAsientos">—</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold uppercase">Corrida:</span>
+                    <span class="font-bold text-slate-800 text-right" id="modalCorrida">—</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold uppercase">Bajada:</span>
+                    <span class="font-bold text-slate-800" id="modalBajada">—</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold uppercase">Estado Actual:</span>
+                    <span class="font-extrabold text-amber-600" id="modalEstado">PENDIENTE</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 pt-1">
+                <button type="button" onclick="confirmPassengerBoarding()" id="btnConfirmModal" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/25 transition">
+                    ✅ Confirmar Pago y Abordaje
+                </button>
+                <button type="button" onclick="closeConfirmModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs uppercase tracking-wider transition">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const API_BASE = window.location.protocol.startsWith('http') ? '' : 'https://proyecto-movexa.onrender.com';
-        let currentPassengers = [];
-        let isDemoMode = false;
+        const urlParams = new URLSearchParams(window.location.search);
+
+        // Horarios separados estrictamente por Unidad para que el chofer no se equivoque
+        const UNIT_TRIPS = {
+            1: [
+                { hora: '05:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 AM · Puebla ➔ Teziutlán' },
+                { hora: '08:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 AM · Teziutlán ➔ Puebla' },
+                { hora: '11:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '11:00 AM · Puebla ➔ Teziutlán' },
+                { hora: '17:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 PM · Puebla ➔ Teziutlán' },
+                { hora: '20:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 PM · Teziutlán ➔ Puebla' }
+            ],
+            2: [
+                { hora: '05:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '05:00 AM · Teziutlán ➔ Puebla' },
+                { hora: '08:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 AM · Puebla ➔ Teziutlán' },
+                { hora: '11:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '11:00 AM · Teziutlán ➔ Puebla' },
+                { hora: '14:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '02:00 PM · Puebla ➔ Teziutlán' },
+                { hora: '20:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 PM · Puebla ➔ Teziutlán' }
+            ]
+        };
+
+        let activeUnit = Number(urlParams.get('unidad')) || Number(localStorage.getItem('movexa_driver_unit')) || 1;
+        let allDayReservations = [];
         let html5QrCode = null;
         let isScanning = false;
+        let pendingScanCode = null;
 
-        const demoPassengers = [
-            { codigo: "MOV-948201", asiento: 1, nombre: "Carlos Mendoza", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
-            { codigo: "MOV-948202", asiento: 2, nombre: "María Fernanda Ríos", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" },
-            { codigo: "MOV-948203", asiento: 3, nombre: "Juan Pablo Hernández", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
-            { codigo: "MOV-948204", asiento: 4, nombre: "Ana Luisa Gómez", bajada: "Parque Puebla", pago: "AL_ABORDAR", estado: "PENDIENTE" },
-            { codigo: "MOV-948205", asiento: 5, nombre: "Roberto Salazar", bajada: "Plaza Dorada", pago: "PAGADO", estado: "ABORDADO" },
-            { codigo: "MOV-948206", asiento: 6, nombre: "Elena Rostro", bajada: "Parque Puebla", pago: "PAGADO", estado: "ABORDADO" }
-        ];
+        function isWednesday(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d).getDay() === 3;
+        }
 
-        function toggleDemoData() {
-            isDemoMode = !isDemoMode;
-            document.getElementById('demoToggleBtn').innerText = isDemoMode ? "Modo Real (En Vivo)" : "Ver datos de prueba";
+        function getNextValidDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            if (dt.getDay() === 3) dt.setDate(dt.getDate() + 1);
+            return dt.toISOString().split('T')[0];
+        }
+
+        function initDates() {
+            const todayMx = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+            const validStart = getNextValidDate(todayMx);
+            const dateInput = document.getElementById('dateSelect');
+            dateInput.value = validStart;
+
+            const pillsContainer = document.getElementById('dayPills');
+            const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+            const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+            let count = 0;
+            let offset = 0;
+            const [sy, sm, sd] = todayMx.split('-').map(Number);
+            while (count < 6) {
+                const dt = new Date(sy, sm - 1, sd + offset);
+                offset++;
+                if (dt.getDay() === 3) continue;
+                const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.date = iso;
+                btn.onclick = () => {
+                    document.getElementById('dateSelect').value = iso;
+                    highlightDatePill();
+                    loadPassengers();
+                };
+                btn.className = 'day-pill shrink-0 px-3 py-1.5 rounded-2xl border text-center transition text-xs font-bold';
+                btn.innerHTML = `<div class="text-[10px] opacity-75">${dayNames[dt.getDay()]}</div><div>${dt.getDate()} ${monthNames[dt.getMonth()]}</div>`;
+                pillsContainer.appendChild(btn);
+                count++;
+            }
+            highlightDatePill();
+        }
+
+        function highlightDatePill() {
+            const current = document.getElementById('dateSelect').value;
+            document.querySelectorAll('.day-pill').forEach(btn => {
+                if (btn.dataset.date === current) {
+                    btn.className = 'day-pill shrink-0 px-3 py-1.5 rounded-2xl border border-blue-600 bg-blue-600 text-white text-center transition text-xs font-extrabold shadow-sm';
+                } else {
+                    btn.className = 'day-pill shrink-0 px-3 py-1.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-center transition text-xs font-bold';
+                }
+            });
+        }
+
+        function handleDateChange() {
+            const val = document.getElementById('dateSelect').value;
+            if (!val) return;
+            if (isWednesday(val)) {
+                alert('Los miércoles son día de descanso en MOVEXA.');
+                document.getElementById('dateSelect').value = getNextValidDate(val);
+            }
+            highlightDatePill();
             loadPassengers();
         }
 
-        async function loadPassengers() {
-            if (isDemoMode) {
-                currentPassengers = [...demoPassengers];
-                renderManifest();
-                return;
-            }
-            try {
-                const resp = await fetch(`${API_BASE}/api/reservaciones`);
-                const data = await resp.json();
-                if (data.ok) {
-                    currentPassengers = (data.reservaciones || []).map(r => ({
-                        codigo: r.codigo,
-                        asiento: r.asientoNum,
-                        nombre: r.pasajero,
-                        corrida: r.corrida,
-                        bajada: r.bajada,
-                        pago: r.pago,
-                        estado: r.abordaje
-                    }));
-                } else {
-                    currentPassengers = [];
-                }
-            } catch (e) {
-                currentPassengers = [];
-            }
+        function selectUnit(unitNum) {
+            activeUnit = unitNum;
+            localStorage.setItem('movexa_driver_unit', String(unitNum));
+
+            const b1 = document.getElementById('btnUnit1');
+            const b2 = document.getElementById('btnUnit2');
+            const activeCls = 'py-2.5 px-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-900 text-xs font-extrabold transition text-center shadow-sm';
+            const idleCls = 'py-2.5 px-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-500 text-xs font-bold transition text-center hover:bg-slate-100';
+
+            b1.className = unitNum === 1 ? activeCls : idleCls;
+            b2.className = unitNum === 2 ? activeCls : idleCls;
+
+            const tripSelect = document.getElementById('tripSelect');
+            const trips = UNIT_TRIPS[unitNum] || UNIT_TRIPS[1];
+            tripSelect.innerHTML = trips.map((t, i) =>
+                `<option value="${i}">${t.label}</option>`
+            ).join('');
+
             renderManifest();
         }
 
+        function updateNetworkUI(isOnline) {
+            const badge = document.getElementById('netBadge');
+            const dot = document.getElementById('netDot');
+            const txt = document.getElementById('netText');
+            if (isOnline && navigator.onLine) {
+                badge.className = 'bg-emerald-400/20 border border-emerald-300/40 text-white text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shrink-0';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-300 animate-pulse';
+                txt.innerText = 'En Línea';
+            } else {
+                badge.className = 'bg-amber-500/30 border border-amber-300/60 text-white text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shrink-0';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-300';
+                txt.innerText = 'Modo Offline';
+            }
+        }
+
+        async function loadPassengers() {
+            const fecha = document.getElementById('dateSelect').value;
+            const cacheKey = `movexa_manifest_${fecha}`;
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/reservaciones?fecha=${encodeURIComponent(fecha)}`);
+                const data = await resp.json();
+                if (data.ok) {
+                    allDayReservations = data.reservaciones || [];
+                    localStorage.setItem(cacheKey, JSON.stringify(allDayReservations));
+                    document.getElementById('cacheStatusText').innerText = 'Sincronizado y guardado offline';
+                    updateNetworkUI(true);
+                    await syncOfflineQueue(false);
+                }
+            } catch (e) {
+                const cached = localStorage.getItem(cacheKey);
+                allDayReservations = cached ? JSON.parse(cached) : [];
+                document.getElementById('cacheStatusText').innerText = 'Sin señal · Usando lista guardada';
+                updateNetworkUI(false);
+            }
+
+            // Aplicar confirmaciones offline pendientes encima de la lista
+            const queue = getOfflineQueue();
+            queue.forEach(qCode => {
+                const base = qCode.split('-').slice(0, 2).join('-');
+                allDayReservations.forEach(r => {
+                    if (r.codigo.startsWith(base)) {
+                        r.abordaje = 'ABORDADO';
+                        r.pago = 'PAGADO';
+                    }
+                });
+            });
+
+            renderManifest();
+        }
+
+        function getSelectedTripObject() {
+            const idx = Number(document.getElementById('tripSelect').value) || 0;
+            return (UNIT_TRIPS[activeUnit] || UNIT_TRIPS[1])[idx];
+        }
+
         function renderManifest() {
+            const trip = getSelectedTripObject();
+            const capacity = activeUnit === 1 ? 13 : 15;
+
+            // Filtrado estricto: SOLO los de esta unidad, origen, destino y hora exacta
+            const filtered = allDayReservations.filter(r =>
+                r.horaSalida === trip.hora &&
+                r.origen === trip.origen &&
+                r.destino === trip.destino
+            ).sort((a, b) => a.asientoNum - b.asientoNum);
+
             const container = document.getElementById('passengerList');
             container.innerHTML = '';
 
-            if (currentPassengers.length === 0) {
+            if (filtered.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-6 text-slate-500 italic text-xs">
-                        No hay reservaciones registradas aún para hoy.<br>
-                        <span class="text-[10px] text-amber-400 font-normal">Los pasajeros aparecerán aquí automáticamente conforme reserven por WhatsApp.</span>
+                    <div class="text-center py-6 text-slate-400 italic text-xs">
+                        No hay pasajeros reservados para este horario.<br>
+                        <span class="text-[10px] text-blue-600 font-semibold not-italic">${trip.label}</span>
                     </div>
                 `;
                 document.getElementById('countParquePuebla').innerText = 0;
                 document.getElementById('countPlazaDorada').innerText = 0;
-                document.getElementById('passengerCountText').innerText = "0 / 14 Abordados";
+                document.getElementById('passengerCountText').innerText = `0 / ${capacity}`;
                 return;
             }
 
@@ -186,21 +411,24 @@
             let doradaCount = 0;
             let abordados = 0;
 
-            currentPassengers.forEach(p => {
+            filtered.forEach(p => {
                 if ((p.bajada || '').includes('Parque')) parqueCount++;
                 if ((p.bajada || '').includes('Dorada')) doradaCount++;
-                if (p.estado === 'ABORDADO') abordados++;
+                if (p.abordaje === 'ABORDADO') abordados++;
 
-                const statusColor = p.estado === 'ABORDADO' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400';
-                const badgeText = p.estado === 'ABORDADO' ? '✅ Abordado' : '⏳ Pendiente';
+                const isBoarded = p.abordaje === 'ABORDADO';
+                const statusColor = isBoarded
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-amber-50 border-amber-200 text-amber-700';
+                const badgeText = isBoarded ? '✅ Abordado' : '⏳ Pendiente';
 
                 container.innerHTML += `
-                    <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl flex items-center justify-between">
+                    <div onclick="openManualConfirm('${p.codigo}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center font-bold text-amber-400 font-mono">#${p.asiento}</span>
+                            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold font-mono">#${p.asientoNum}</span>
                             <div>
-                                <p class="font-bold text-white">${p.nombre}</p>
-                                <p class="text-[10px] text-slate-400">${p.corrida ? p.corrida + ' · ' : ''}Bajada: <span class="text-slate-200">${p.bajada}</span></p>
+                                <p class="font-bold text-slate-900">${p.pasajero}</p>
+                                <p class="text-[10px] text-slate-500">Bajada: <span class="text-slate-700 font-semibold">${p.bajada}</span> · <span class="font-mono">${p.codigo}</span></p>
                             </div>
                         </div>
                         <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg border ${statusColor}">${badgeText}</span>
@@ -210,7 +438,7 @@
 
             document.getElementById('countParquePuebla').innerText = parqueCount;
             document.getElementById('countPlazaDorada').innerText = doradaCount;
-            document.getElementById('passengerCountText').innerText = `${abordados} / ${currentPassengers.length} Abordados`;
+            document.getElementById('passengerCountText').innerText = `${abordados} / ${filtered.length} (${capacity} max)`;
         }
 
         function toggleScanner() {
@@ -238,103 +466,226 @@
                         }
                     },
                     onScanSuccess,
-                    onScanFailure
+                    () => {}
                 ).catch(() => {
-                    simulateScan();
+                    alert('No se pudo abrir la cámara. Puedes tocar directamente el nombre del pasajero en la lista para confirmar su abordaje.');
+                    container.classList.add('hidden');
+                    btnText.innerText = "Escanear Boleto QR";
+                    isScanning = false;
                 });
                 isScanning = true;
             } else {
-                if(html5QrCode) {
-                    html5QrCode.stop().then(() => {
-                        container.classList.add('hidden');
-                        btnText.innerText = "Activar Escáner de Cámara";
-                        isScanning = false;
-                    });
-                } else {
-                    container.classList.add('hidden');
-                    btnText.innerText = "Activar Escáner de Cámara";
-                    isScanning = false;
-                }
+                stopScannerUI();
             }
         }
 
-        function simulateScan() {
-            setTimeout(() => {
-                const target = currentPassengers[0] || { codigo: "MOVEXA-948201", nombre: "Pasajero Ejemplo", asiento: 1, bajada: "Parque Puebla" };
-                onScanSuccess(target.codigo);
-            }, 1200);
-        }
-
-        async function onScanSuccess(decodedText) {
-            if (isScanning && html5QrCode) {
+        function stopScannerUI() {
+            if (html5QrCode && isScanning) {
                 html5QrCode.stop().then(() => {
                     document.getElementById('qrScannerContainer').classList.add('hidden');
-                    document.getElementById('scanBtnText').innerText = "Activar Escáner de Cámara";
+                    document.getElementById('scanBtnText').innerText = "Escanear Boleto QR";
                     isScanning = false;
                 }).catch(() => {});
             }
-            const resDiv = document.getElementById('scanResult');
-            resDiv.classList.remove('hidden');
+        }
 
+        function onScanSuccess(decodedText) {
+            stopScannerUI();
             let codigo = decodedText.trim();
-            let pasajeroNombre = '';
-            let asientoNum = '';
-            let bajadaLugar = '';
-
             try {
                 const parsed = JSON.parse(decodedText);
                 codigo = parsed.codigo || codigo;
-                pasajeroNombre = parsed.pasajero || '';
-                asientoNum = parsed.asiento || '';
-                bajadaLugar = parsed.bajada || '';
             } catch (_) {}
-
-            if (!isDemoMode && codigo) {
-                try {
-                    const resp = await fetch(`${API_BASE}/api/abordar`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ codigo })
-                    });
-                    const resData = await resp.json();
-                    await loadPassengers();
-                    const match = currentPassengers.find(p => p.codigo === codigo);
-                    if (match) {
-                        pasajeroNombre = match.nombre;
-                        asientoNum = match.asiento;
-                        bajadaLugar = match.bajada;
-                    }
-                    if (!resp.ok || !resData.ok) {
-                        resDiv.className = "p-4 rounded-xl border border-red-500 bg-red-500/10 text-red-300 space-y-1";
-                        resDiv.innerHTML = `<p class="font-extrabold text-sm text-red-400">❌ BOLETO NO VÁLIDO</p><p class="text-xs">${resData.error || codigo}</p>`;
-                        return;
-                    }
-                } catch (err) {}
-            } else {
-                let passenger = currentPassengers.find(p => p.codigo === codigo || p.asiento == asientoNum);
-                if (passenger) {
-                    passenger.estado = "ABORDADO";
-                    pasajeroNombre = passenger.nombre;
-                    asientoNum = passenger.asiento;
-                    bajadaLugar = passenger.bajada;
-                }
-                renderManifest();
-            }
-
-            resDiv.className = "p-4 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-300 space-y-1";
-            resDiv.innerHTML = `
-                <p class="font-extrabold text-sm text-emerald-400 flex items-center gap-1">✅ PASE VÁLIDO DE ABORDAJE</p>
-                <p class="text-xs font-mono"><b>Código:</b> ${codigo}</p>
-                ${pasajeroNombre ? `<p class="text-xs"><b>Pasajero:</b> ${pasajeroNombre}</p>` : ''}
-                ${asientoNum ? `<p class="text-xs"><b>Asiento:</b> #${asientoNum} · <b>Bajada:</b> ${bajadaLugar}</p>` : ''}
-                <p class="text-[10px] text-emerald-400/80 mt-1">Estatus marcado como ABORDADO en Supabase y Panel de Dueños.</p>
-            `;
+            openConfirmModal(codigo);
         }
 
-        function onScanFailure(error) {}
+        function openManualConfirm(codigo) {
+            openConfirmModal(codigo);
+        }
 
-        loadPassengers();
-        setInterval(() => { if (!isDemoMode) loadPassengers(); }, 15000);
+        // Muestra ventana emergente ANTES de marcar como abordado/pagado
+        function openConfirmModal(codigo) {
+            const baseCode = codigo.split('-').slice(0, 2).join('-');
+            const matches = allDayReservations.filter(r => r.codigo.startsWith(baseCode));
+            const trip = getSelectedTripObject();
+
+            pendingScanCode = baseCode;
+            document.getElementById('modalCodigo').innerText = baseCode;
+
+            if (matches.length === 0) {
+                document.getElementById('modalSeatBadge').innerText = '—';
+                document.getElementById('modalPasajero').innerText = 'No encontrado en la lista de hoy';
+                document.getElementById('modalAsientos').innerText = '—';
+                document.getElementById('modalCorrida').innerText = '—';
+                document.getElementById('modalBajada').innerText = '—';
+                document.getElementById('modalEstado').innerText = 'NO REGISTRADO';
+                document.getElementById('modalMismatchWarn').classList.add('hidden');
+                document.getElementById('confirmModal').classList.remove('hidden');
+                return;
+            }
+
+            const first = matches[0];
+            const seatsList = matches.map(m => `#${m.asientoNum}`).join(', ');
+            document.getElementById('modalSeatBadge').innerText = seatsList;
+            document.getElementById('modalPasajero').innerText = first.pasajero;
+            document.getElementById('modalAsientos').innerText = `${seatsList} (${matches.length} lugar${matches.length > 1 ? 'es' : ''})`;
+            document.getElementById('modalCorrida').innerText = first.corrida;
+            document.getElementById('modalBajada').innerText = first.bajada;
+            document.getElementById('modalEstado').innerText = first.abordaje === 'ABORDADO' ? 'YA ABORDADO' : 'PENDIENTE DE PAGO / ABORDAJE';
+
+            const sameTrip = (first.horaSalida === trip.hora && first.origen === trip.origen && first.destino === trip.destino);
+            const warnBox = document.getElementById('modalMismatchWarn');
+            if (!sameTrip) {
+                document.getElementById('modalOtherTrip').innerText = first.corrida;
+                warnBox.classList.remove('hidden');
+            } else {
+                warnBox.classList.add('hidden');
+            }
+
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            pendingScanCode = null;
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function getOfflineQueue() {
+            try { return JSON.parse(localStorage.getItem('movexa_offline_queue') || '[]'); } catch (_) { return []; }
+        }
+
+        function saveOfflineQueue(q) {
+            localStorage.setItem('movexa_offline_queue', JSON.stringify(q));
+            const btn = document.getElementById('syncBtn');
+            document.getElementById('pendingSyncCount').innerText = q.length;
+            if (q.length > 0) btn.classList.remove('hidden');
+            else btn.classList.add('hidden');
+        }
+
+        async function confirmPassengerBoarding() {
+            if (!pendingScanCode) return;
+            const codigo = pendingScanCode;
+            const fecha = document.getElementById('dateSelect').value;
+
+            // Actualizar localmente al instante (funciona con o sin internet)
+            allDayReservations.forEach(r => {
+                if (r.codigo.startsWith(codigo)) {
+                    r.abordaje = 'ABORDADO';
+                    r.pago = 'PAGADO';
+                }
+            });
+            localStorage.setItem(`movexa_manifest_${fecha}`, JSON.stringify(allDayReservations));
+            renderManifest();
+
+            const resDiv = document.getElementById('scanResult');
+            resDiv.classList.remove('hidden');
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/abordar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ codigo })
+                });
+                if (!resp.ok) throw new Error('Error de red');
+                updateNetworkUI(true);
+                resDiv.className = "p-3.5 rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-900 space-y-1";
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-emerald-700">✅ Abordaje y Pago Confirmados</p><p class="text-xs font-mono">Boleto ${codigo} guardado en vivo.</p>`;
+            } catch (e) {
+                const queue = getOfflineQueue();
+                if (!queue.includes(codigo)) queue.push(codigo);
+                saveOfflineQueue(queue);
+                updateNetworkUI(false);
+                resDiv.className = "p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 space-y-1";
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-amber-700">🟠 Confirmado en Modo Offline</p><p class="text-xs">Se guardó en el celular y se subirá en automático al recuperar señal.</p>`;
+            }
+
+            closeConfirmModal();
+        }
+
+        async function syncOfflineQueue(showAlert) {
+            const queue = getOfflineQueue();
+            if (queue.length === 0) return;
+
+            const remaining = [];
+            for (const code of queue) {
+                try {
+                    const r = await fetch(`${API_BASE}/api/abordar`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ codigo: code })
+                    });
+                    if (!r.ok) remaining.push(code);
+                } catch (_) {
+                    remaining.push(code);
+                }
+            }
+            saveOfflineQueue(remaining);
+            if (showAlert && remaining.length === 0) {
+                alert('Todos los abordajes pendientes se sincronizaron correctamente.');
+            }
+        }
+
+        window.addEventListener('online', () => {
+            updateNetworkUI(true);
+            syncOfflineQueue(false).then(loadPassengers);
+        });
+        window.addEventListener('offline', () => updateNetworkUI(false));
+
+        async function unlockDriverApp() {
+            const pin = document.getElementById('driverPinInput').value.trim();
+            const errEl = document.getElementById('driverPinError');
+            const btn = document.getElementById('driverPinBtn');
+            errEl.classList.add('hidden');
+            if (!pin) {
+                errEl.innerText = 'Ingresa el PIN de chofer.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerText = 'Verificando...';
+            try {
+                const resp = await fetch(`${API_BASE}/api/auth/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'driver', pin })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    localStorage.setItem('movexa_driver_unlocked', 'true');
+                    document.getElementById('driverPinOverlay').classList.add('hidden');
+                    document.getElementById('driverPinInput').value = '';
+                    loadPassengers();
+                } else {
+                    errEl.innerText = data.error || 'PIN incorrecto.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                errEl.innerText = 'Sin conexión para verificar por primera vez.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Entrar a Ruta';
+            }
+        }
+
+        function lockDriverApp() {
+            localStorage.removeItem('movexa_driver_unlocked');
+            document.getElementById('driverPinOverlay').classList.remove('hidden');
+            document.getElementById('driverPinInput').focus();
+        }
+
+        initDates();
+        selectUnit(activeUnit);
+        saveOfflineQueue(getOfflineQueue());
+        if (localStorage.getItem('movexa_driver_unlocked') === 'true') {
+            document.getElementById('driverPinOverlay').classList.add('hidden');
+            loadPassengers();
+        }
+        setInterval(() => {
+            if (navigator.onLine && localStorage.getItem('movexa_driver_unlocked') === 'true') {
+                loadPassengers();
+            }
+        }, 20000);
     </script>
 </body>
 </html>

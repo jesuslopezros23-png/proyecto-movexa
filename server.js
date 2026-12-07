@@ -15,13 +15,16 @@ app.use(express.static(__dirname));
 
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, x-reset-pin');
     res.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return res.sendStatus(200);
     next();
 });
 
 const PORT = process.env.PORT || 3000;
+const OWNER_PIN = String(process.env.OWNER_PIN || '2026').trim();
+const DRIVER_PIN = String(process.env.DRIVER_PIN || '1234').trim();
+const RESET_PIN = String(process.env.RESET_PIN || '9090').trim();
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'teziutlan_puebla_token_2026';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
@@ -33,7 +36,7 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
 const PRECIO_BOLETO = 200.00;
 const TARIFA_BOLETO = "$200.00 MXN";
-const HOLD_DURATION_MS = 3 * 60 * 1000;
+const HOLD_DURATION_MS = 3 * 60 * 1000; // 3 minutos de apartado temporal
 
 const DATOS_PAGO = `
 💳 *DATOS DE PAGO Y DEPÓSITO - MOVEXA*
@@ -59,7 +62,9 @@ const CORRIDA_MAP = {
     'PUE-TEZ-2000': { origen: 'Puebla', destino: 'Teziutlán', hora: '20:00:00', unidadId: 2, label: '08:00 PM (Puebla ➔ Teziutlán)' }
 };
 
+// Bloqueos temporales en memoria: key = `${fecha}_${corrida}_${asiento}` -> { sessionId, expiresAt }
 const seatHolds = new Map();
+// Cache temporal de imágenes completas del boleto para enviarlas por WhatsApp
 const ticketImages = new Map();
 
 function cleanExpiredHolds() {
@@ -148,6 +153,7 @@ app.get('/api/asientos', async (req, res) => {
         );
         const ocupados = (rResp.data || []).map(r => r.numero_asiento);
 
+        // Asientos apartados temporalmente por OTROS usuarios
         const prefix = `${fecha}_${scheduleCode}_`;
         const retenidos = [];
         for (const [key, val] of seatHolds.entries()) {
@@ -164,6 +170,7 @@ app.get('/api/asientos', async (req, res) => {
     }
 });
 
+// Bloquear temporalmente un asiento mientras el usuario llena sus datos
 app.post('/api/apartar-temporal', (req, res) => {
     cleanExpiredHolds();
     const { corrida, fecha, asiento, sessionId } = req.body;
@@ -183,6 +190,7 @@ app.post('/api/apartar-temporal', (req, res) => {
     return res.json({ ok: true, expiresAt });
 });
 
+// Liberar un asiento temporal si el usuario lo desmarca o cambia de corrida
 app.post('/api/liberar-temporal', (req, res) => {
     const { corrida, fecha, asientos, sessionId } = req.body;
     const fechaViaje = fecha || getTodayMexico();
@@ -198,6 +206,7 @@ app.post('/api/liberar-temporal', (req, res) => {
     return res.json({ ok: true });
 });
 
+// Guardar 1 o varios asientos en Supabase
 app.post('/api/reservar', async (req, res) => {
     try {
         cleanExpiredHolds();
@@ -212,6 +221,7 @@ app.post('/api/reservar', async (req, res) => {
 
         const fechaViaje = fecha || getTodayMexico();
 
+        // Validar que ningún asiento esté retenido por otra sesión
         for (const num of seatList) {
             const key = `${fechaViaje}_${corrida}_${num}`;
             const hold = seatHolds.get(key);
@@ -260,6 +270,7 @@ app.post('/api/reservar', async (req, res) => {
             realStopId = pStop.data?.[0]?.id || null;
         } catch (_) {}
 
+        // Insertar todos los asientos seleccionados
         for (let i = 0; i < seatList.length; i++) {
             const num = seatList[i];
             const codigoFila = i === 0 ? codigoBase : `${codigoBase}-${num}`;
@@ -306,6 +317,7 @@ app.post('/api/reservar', async (req, res) => {
     }
 });
 
+// Recibir la imagen estética del boleto completo y enviarla a WhatsApp
 app.post('/api/enviar-boleto-wa', async (req, res) => {
     try {
         const { codigo, telefono, imageBase64, caption } = req.body;
@@ -390,6 +402,7 @@ app.get('/api/reservaciones', async (req, res) => {
     }
 });
 
+// Marcar abordaje de todos los asientos ligados al código del boleto
 app.post('/api/abordar', async (req, res) => {
     try {
         const { codigo } = req.body;
@@ -412,8 +425,28 @@ app.post('/api/abordar', async (req, res) => {
     }
 });
 
+app.post('/api/auth/verify', (req, res) => {
+    const role = String(req.body?.role || '').trim().toLowerCase();
+    const pin = String(req.body?.pin || '').trim();
+    if (!pin) {
+        return res.status(400).json({ ok: false, error: 'Ingresa un PIN.' });
+    }
+    const expected = role === 'owner' ? OWNER_PIN : role === 'driver' ? DRIVER_PIN : role === 'reset' ? RESET_PIN : null;
+    if (!expected) {
+        return res.status(400).json({ ok: false, error: 'Rol inválido.' });
+    }
+    if (pin !== expected) {
+        return res.status(401).json({ ok: false, error: 'PIN incorrecto.' });
+    }
+    return res.json({ ok: true });
+});
+
 app.delete('/api/reservaciones', async (req, res) => {
     try {
+        const providedPin = String(req.headers['x-reset-pin'] || req.query.pin || req.body?.pin || '').trim();
+        if (providedPin !== RESET_PIN) {
+            return res.status(403).json({ ok: false, error: 'Clave maestra incorrecta para reiniciar el día.' });
+        }
         const fecha = req.query.fecha || getTodayMexico();
         const viajesResp = await axios.get(
             `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${fecha}&select=id`,
