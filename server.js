@@ -25,6 +25,7 @@ const PORT = process.env.PORT || 3000;
 const OWNER_PIN = String(process.env.OWNER_PIN || '2026').trim();
 const DRIVER_PIN = String(process.env.DRIVER_PIN || '1234').trim();
 const RESET_PIN = String(process.env.RESET_PIN || '9090').trim();
+const SHEETS_WEBHOOK_URL = String(process.env.SHEETS_WEBHOOK_URL || '').trim();
 const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'teziutlan_puebla_token_2026';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
@@ -422,6 +423,32 @@ app.post('/api/abordar', async (req, res) => {
     } catch (err) {
         console.error('❌ Error en POST /api/abordar:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'Error al registrar abordaje.' });
+    }
+});
+
+app.post('/api/exportar-sheets', async (req, res) => {
+    try {
+        if (!SHEETS_WEBHOOK_URL) {
+            return res.status(400).json({ ok: false, error: 'Falta configurar SHEETS_WEBHOOK_URL en Render.' });
+        }
+        const fecha = req.body?.fecha || getTodayMexico();
+        const reservaciones = Array.isArray(req.body?.reservaciones) ? req.body.reservaciones : [];
+        const precio = Number(req.body?.precioBoleto) || PRECIO_BOLETO;
+
+        const resp = await axios.post(
+            SHEETS_WEBHOOK_URL,
+            { fecha, precioBoleto: precio, reservaciones },
+            { headers: { 'Content-Type': 'application/json' }, timeout: 15000 }
+        );
+
+        return res.json({
+            ok: true,
+            sheetUrl: resp.data?.sheetUrl || null,
+            message: 'Corte enviado a Google Sheets.'
+        });
+    } catch (err) {
+        console.error('❌ Error en POST /api/exportar-sheets:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'No se pudo enviar el corte a Google Sheets.' });
     }
 });
 
