@@ -20,7 +20,13 @@
             }
         }
     </script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+        <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        .seat-btn { width: 46px; height: 46px; border-radius: 11px; position: relative; transition: all 0.15s ease; }
+        .seat-arm-l { position: absolute; left: -3px; top: 8px; bottom: 8px; width: 4px; border-radius: 3px; }
+        .seat-arm-r { position: absolute; right: -3px; top: 8px; bottom: 8px; width: 4px; border-radius: 3px; }
+        .seat-back { position: absolute; bottom: -2px; left: 7px; right: 7px; height: 4px; border-radius: 3px; }
+    </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-10">
 
@@ -63,7 +69,7 @@
                     <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
                     <span id="netText">En Línea</span>
                 </div>
-                <button type="button" onclick="lockDriverApp()" class="bg-slate-900/30 hover:bg-slate-900/50 border border-white/25 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full transition" title="Bloquear app">
+                <button onclick="lockDriverApp()" title="Bloquear App" class="bg-white/15 hover:bg-white/25 border border-white/20 text-white w-8 h-8 rounded-full flex items-center justify-center transition text-xs">
                     🔒
                 </button>
             </div>
@@ -139,6 +145,34 @@
                     <p class="text-[10px] text-blue-700 font-bold uppercase tracking-wider">Plaza Dorada</p>
                     <p class="text-3xl font-extrabold text-blue-900 font-mono mt-0.5" id="countPlazaDorada">0</p>
                     <p class="text-[10px] text-slate-500">Pasajeros</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tarjeta 3.5: Mapa de Asientos en Vivo de Esta Unidad y Corrida -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Mapa en Vivo de la Unidad</h2>
+                    <p class="text-[10px] text-slate-400" id="driverMapSubtitle">Toca un asiento ocupado para confirmar</p>
+                </div>
+                <span class="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full" id="driverUnitBadge">Urvan #1 · 13 pax</span>
+            </div>
+
+            <div class="bg-slate-50 px-2 py-1.5 rounded-2xl border border-slate-200 flex justify-around text-[10px] font-bold">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-lime-500"></span>Libre</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-400"></span>Reservado</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-600"></span>Abordado</span>
+            </div>
+
+            <div class="relative mx-auto max-w-[260px] py-1">
+                <div class="relative bg-white p-3.5 pt-2.5 rounded-t-[2.25rem] rounded-b-[1.5rem] border-[3px] border-slate-600 shadow-md flex flex-col items-center space-y-2">
+                    <div class="w-full bg-slate-100 rounded-t-[1.5rem] rounded-b-lg py-1.5 px-3 border border-slate-200 flex justify-between items-center">
+                        <div class="w-5 h-1 rounded-full bg-amber-300"></div>
+                        <span class="text-[8px] font-extrabold text-slate-400 tracking-[0.2em] uppercase">Frente</span>
+                        <div class="w-5 h-1 rounded-full bg-amber-300"></div>
+                    </div>
+                    <div id="driverMapContainer" class="w-full flex flex-col items-center space-y-2"></div>
                 </div>
             </div>
         </div>
@@ -380,6 +414,50 @@
             return (UNIT_TRIPS[activeUnit] || UNIT_TRIPS[1])[idx];
         }
 
+        function renderDriverSeatMap(filtered) {
+            const container = document.getElementById('driverMapContainer');
+            if (!container) return;
+            const unitBadge = document.getElementById('driverUnitBadge');
+            unitBadge.innerText = activeUnit === 1 ? 'Urvan #1 · 13 pax' : 'Urvan #2 · 15 pax';
+
+            const bySeat = {};
+            filtered.forEach(p => { bySeat[p.asientoNum] = p; });
+
+            const driverBox = `<div class="w-[46px] h-[46px] rounded-xl bg-slate-100 border border-slate-300 flex flex-col items-center justify-center text-[8px] font-bold text-slate-500"><span>🛞</span><span>Chofer</span></div>`;
+            const emptySlot = `<div class="w-[46px] h-[46px]"></div>`;
+            const aisleSlot = `<div class="w-[46px] h-[46px] flex items-center justify-center text-[7px] font-bold uppercase text-slate-300">Pasillo</div>`;
+            const doorSlot = `<div class="w-[46px] h-[46px] rounded-xl bg-sky-50 border border-dashed border-sky-300 text-sky-600 text-[8px] font-extrabold uppercase flex flex-col items-center justify-center"><span>🚪</span><span>Puerta</span></div>`;
+
+            const seatHtml = (num) => {
+                const p = bySeat[num];
+                if (!p) {
+                    return `<div class="seat-btn bg-lime-500/20 border-2 border-lime-500 text-lime-800 font-bold text-xs flex items-center justify-center opacity-80"><span class="seat-arm-l bg-lime-500"></span><span class="seat-arm-r bg-lime-500"></span><span class="seat-back bg-lime-600"></span><span>#${num}</span></div>`;
+                }
+                if (p.abordaje === 'ABORDADO') {
+                    return `<button type="button" onclick="openManualConfirm('${p.codigo}')" title="${p.pasajero} (Abordado)" class="seat-btn bg-emerald-600 border-2 border-emerald-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm"><span class="seat-arm-l bg-emerald-800"></span><span class="seat-arm-r bg-emerald-800"></span><span class="seat-back bg-emerald-900"></span><span>✓${num}</span></button>`;
+                }
+                return `<button type="button" onclick="openManualConfirm('${p.codigo}')" title="${p.pasajero} (Pendiente)" class="seat-btn bg-amber-400 border-2 border-amber-500 text-slate-900 font-extrabold text-xs flex items-center justify-center shadow-sm animate-pulse"><span class="seat-arm-l bg-amber-600"></span><span class="seat-arm-r bg-amber-600"></span><span class="seat-back bg-amber-700"></span><span>#${num}</span></button>`;
+            };
+
+            if (activeUnit === 1) {
+                container.innerHTML = `
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${emptySlot}${seatHtml(1)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtml(2)}${seatHtml(3)}${aisleSlot}${doorSlot}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(4)}${seatHtml(5)}${aisleSlot}${seatHtml(6)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(7)}${seatHtml(8)}${aisleSlot}${seatHtml(9)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtml(10)}${seatHtml(11)}${seatHtml(12)}${seatHtml(13)}</div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${seatHtml(2)}${seatHtml(1)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtml(3)}${seatHtml(4)}${seatHtml(5)}${doorSlot}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(6)}${seatHtml(7)}${aisleSlot}${seatHtml(8)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(9)}${seatHtml(10)}${aisleSlot}${seatHtml(11)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtml(12)}${seatHtml(13)}${seatHtml(14)}${seatHtml(15)}</div>
+                `;
+            }
+        }
+
         function renderManifest() {
             const trip = getSelectedTripObject();
             const capacity = activeUnit === 1 ? 13 : 15;
@@ -390,6 +468,8 @@
                 r.origen === trip.origen &&
                 r.destino === trip.destino
             ).sort((a, b) => a.asientoNum - b.asientoNum);
+
+            renderDriverSeatMap(filtered);
 
             const container = document.getElementById('passengerList');
             container.innerHTML = '';
@@ -632,17 +712,19 @@
         window.addEventListener('offline', () => updateNetworkUI(false));
 
         async function unlockDriverApp() {
-            const pin = document.getElementById('driverPinInput').value.trim();
+            const input = document.getElementById('driverPinInput');
             const errEl = document.getElementById('driverPinError');
             const btn = document.getElementById('driverPinBtn');
-            errEl.classList.add('hidden');
+            const pin = (input.value || '').trim();
             if (!pin) {
-                errEl.innerText = 'Ingresa el PIN de chofer.';
+                errEl.textContent = 'Ingresa tu PIN de operador.';
                 errEl.classList.remove('hidden');
                 return;
             }
             btn.disabled = true;
-            btn.innerText = 'Verificando...';
+            btn.textContent = 'Verificando...';
+            errEl.classList.add('hidden');
+
             try {
                 const resp = await fetch(`${API_BASE}/api/auth/verify`, {
                     method: 'POST',
@@ -651,41 +733,38 @@
                 });
                 const data = await resp.json();
                 if (data.ok) {
-                    localStorage.setItem('movexa_driver_unlocked', 'true');
+                    localStorage.setItem('movexa_driver_unlocked', '1');
                     document.getElementById('driverPinOverlay').classList.add('hidden');
-                    document.getElementById('driverPinInput').value = '';
                     loadPassengers();
                 } else {
-                    errEl.innerText = data.error || 'PIN incorrecto.';
+                    errEl.textContent = data.error || 'PIN incorrecto.';
                     errEl.classList.remove('hidden');
                 }
             } catch (e) {
-                errEl.innerText = 'Sin conexión para verificar por primera vez.';
+                errEl.textContent = 'Sin conexión para verificar el PIN.';
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Entrar a Ruta';
+                btn.textContent = 'Entrar a Ruta';
             }
         }
 
         function lockDriverApp() {
             localStorage.removeItem('movexa_driver_unlocked');
+            document.getElementById('driverPinInput').value = '';
+            document.getElementById('driverPinError').classList.add('hidden');
             document.getElementById('driverPinOverlay').classList.remove('hidden');
-            document.getElementById('driverPinInput').focus();
+        }
+
+        if (localStorage.getItem('movexa_driver_unlocked') === '1') {
+            document.getElementById('driverPinOverlay').classList.add('hidden');
         }
 
         initDates();
         selectUnit(activeUnit);
         saveOfflineQueue(getOfflineQueue());
-        if (localStorage.getItem('movexa_driver_unlocked') === 'true') {
-            document.getElementById('driverPinOverlay').classList.add('hidden');
-            loadPassengers();
-        }
-        setInterval(() => {
-            if (navigator.onLine && localStorage.getItem('movexa_driver_unlocked') === 'true') {
-                loadPassengers();
-            }
-        }, 20000);
+        loadPassengers();
+        setInterval(() => { if (navigator.onLine) loadPassengers(); }, 20000);
     </script>
 </body>
 </html>

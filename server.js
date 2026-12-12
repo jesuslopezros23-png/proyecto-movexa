@@ -63,6 +63,8 @@ const CORRIDA_MAP = {
     'PUE-TEZ-2000': { origen: 'Puebla', destino: 'Teziutlán', hora: '20:00:00', unidadId: 2, label: '08:00 PM (Puebla ➔ Teziutlán)' }
 };
 
+const REMINDER_TEMPLATE_NAME = String(process.env.WHATSAPP_REMINDER_TEMPLATE || '').trim();
+
 // Bloqueos temporales en memoria: key = `${fecha}_${corrida}_${asiento}` -> { sessionId, expiresAt }
 const seatHolds = new Map();
 // Cache temporal de imágenes completas del boleto para enviarlas por WhatsApp
@@ -666,6 +668,115 @@ async function sendMainMenu(to) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendMainMenu):', err.response?.data || err.message);
     }
 }
+
+// Recordatorio único automático 30 minutos antes de cada salida
+const sentReminders = new Set();
+
+async function sendReminderTemplate(to, templateName, params) {
+    try {
+        const resp = await axios.post(
+            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
+            {
+                messaging_product: 'whatsapp',
+                to,
+                type: 'template',
+                template: {
+                    name: templateName,
+                    language: { code: 'es_MX' },
+                    components: [{
+                        type: 'body',
+                        parameters: params.map(val => ({ type: 'text', text: String(val) }))
+                    }]
+                }
+            },
+            { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+        );
+        console.log(`✅ Recordatorio (plantilla) enviado a ${to}:`, resp.data);
+    } catch (err) {
+        console.error('❌ Error enviando plantilla de recordatorio:', err.response?.data || err.message);
+    }
+}
+
+async function checkAndSendTripReminders() {
+    if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) return;
+    try {
+        const nowMxStr = new Date().toLocaleString('en-US', { timeZone: 'America/Mexico_City' });
+        const nowMx = new Date(nowMxStr);
+        const today = getTodayMexico();
+
+        const resp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${today}&select=id,unidad_id,corridas(origen,destino,hora_salida)`,
+            { headers: supaHeaders() }
+        );
+        const viajes = resp.data || [];
+        if (viajes.length === 0) return;
+
+        for (const v of viajes) {
+            const c = v.corridas;
+            if (!c || !c.hora_salida) continue;
+            const [hh, mm] = c.hora_salida.split(':').map(Number);
+            const tripTime = new Date(nowMx);
+            tripTime.setHours(hh, mm, 0, 0);
+
+            const diffMin = (tripTime.getTime() - nowMx.getTime()) / 60000;
+            // Se dispara una sola vez exactamente ~30 minutos antes de la salida
+            if (diffMin >= 29 && diffMin <= 31) {
+                const resResp = await axios.get(
+                    `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${v.id}&estatus_abordaje=eq.NO_ABORDADO&select=codigo_reserva,numero_asiento,fecha_creacion,pasajeros(nombre,whatsapp_id,telefono)`,
+                    { headers: supaHeaders() }
+                );
+                const rows = resResp.data || [];
+                const grouped = new Map();
+                for (const r of rows) {
+                    const base = String(r.codigo_reserva || '').split('-').slice(0, 2).join('-');
+                    const tel = formatMexicanPhone(r.pasajeros?.whatsapp_id || r.pasajeros?.telefono || '');
+                    if (!tel || tel.startsWith('LOCAL')) continue;
+                    if (!grouped.has(base)) {
+                        grouped.set(base, {
+                            base,
+                            tel,
+                            nombre: r.pasajeros?.nombre || 'Pasajero',
+                            fechaCreacion: r.fecha_creacion || null,
+                            asientos: []
+                        });
+                    }
+                    grouped.get(base).asientos.push(`#${r.numero_asiento}`);
+                }
+
+                for (const g of grouped.values()) {
+                    const key = `${today}_${g.base}`;
+                    if (sentReminders.has(key)) continue;
+                    sentReminders.add(key);
+
+                    const h12 = `${String(hh % 12 || 12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
+                    const ruta = `${c.origen} ➔ ${c.destino}`;
+                    const asientosTxt = g.asientos.join(', ');
+
+                    const hoursSinceBooking = g.fechaCreacion
+                        ? (Date.now() - new Date(g.fechaCreacion).getTime()) / (1000 * 60 * 60)
+                        : 999;
+
+                    if (hoursSinceBooking >= 23 && REMINDER_TEMPLATE_NAME) {
+                        await sendReminderTemplate(g.tel, REMINDER_TEMPLATE_NAME, [
+                            g.nombre,
+                            h12,
+                            ruta,
+                            asientosTxt,
+                            g.base
+                        ]);
+                    } else {
+                        const msg = `⏰ *Recordatorio de Viaje - MOVEXA*\n\nHola *${g.nombre}*, te recordamos que tu viaje sale hoy en *30 minutos* (${h12}).\n\n• *Ruta:* ${ruta}\n• *Asientos:* ${asientosTxt}\n• *Código:* ${g.base}\n\nPor favor preséntate con anticipación. ¡Buen viaje! 🚐`;
+                        await sendTextMessage(g.tel, msg);
+                    }
+                }
+            }
+        }
+    } catch (err) {
+        console.error('⚠️ Error en recordatorios:', err.message);
+    }
+}
+
+setInterval(checkAndSendTripReminders, 60 * 1000);
 
 app.listen(PORT, () => {
     console.log(`🚀 Servidor Webhook de MOVEXA listo en puerto ${PORT}`);
