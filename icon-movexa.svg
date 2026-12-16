@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0a0a0a" />
+  
+  <polygon points="166,148 198,110 256,178 314,110 346,148 256,254" fill="#ffffff" />
+  
+  <polygon points="166,166 218,227 218,300 166,300" fill="#ffffff" />
+  
+  <polygon points="346,166 294,227 294,300 346,300" fill="#ffffff" />
+  
+  <text x="256" y="388" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="60" font-weight="600" letter-spacing="8">MOVEXA</text>
+</svg>
