@@ -339,13 +339,23 @@ app.post('/api/reservar', async (req, res) => {
 
         const totalMXN = seatList.length * PRECIO_BOLETO;
 
-        // Si eligió transferencia, NO enviamos el QR aún; mandamos instrucciones por WhatsApp
+        // Si eligió transferencia, NO enviamos el QR aún; mandamos instrucciones + botón directo a Clara por WhatsApp
         if (formaPago === 'TRANSFERENCIA') {
             if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID && !telLimpio.startsWith('LOCAL')) {
                 const seatsTxt = seatList.map(n => `#${n}`).join(', ');
-                const claraTxt = CLARA_WHATSAPP ? `\n📲 Envía tu comprobante aquí: https://wa.me/${CLARA_WHATSAPP}` : '';
-                const msg = `⏳ *Apartado Pendiente de Transferencia - MOVEXA*\n\nHola *${nombre.trim()}*, apartamos tus lugares temporalmente:\n• *Código (ponlo en el concepto):* ${codigoBase}\n• *Ruta:* ${corridaInfo.label}\n• *Fecha:* ${fechaViaje}\n• *Asientos:* ${seatsTxt}\n• *Total:* $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}${claraTxt}\n\nEn cuanto la base valide tu depósito, recibirás tu *boleto QR oficial* por este chat.`;
-                await sendTextMessage(telLimpio, msg);
+                const msg = `Hola *${nombre.trim()}*, apartamos tus lugares temporalmente:\n• *Código (ponlo en el concepto):* ${codigoBase}\n• *Ruta:* ${corridaInfo.label}\n• *Fecha:* ${fechaViaje}\n• *Asientos:* ${seatsTxt}\n• *Total:* $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}\nEn cuanto la base valide tu depósito, recibirás tu *boleto QR oficial* por este chat.`;
+                if (CLARA_WHATSAPP) {
+                    const prefill = encodeURIComponent(`Comprobante ${codigoBase}`);
+                    await sendCtaUrlButton(
+                        telLimpio,
+                        '⏳ Apartado Pendiente de Pago',
+                        msg,
+                        'Enviar comprobante',
+                        `https://wa.me/${CLARA_WHATSAPP}?text=${prefill}`
+                    );
+                } else {
+                    await sendTextMessage(telLimpio, `⏳ *Apartado Pendiente de Transferencia - MOVEXA*\n\n${msg}`);
+                }
             }
             return res.json({
                 ok: true,
@@ -577,15 +587,15 @@ app.post('/api/abordar', async (req, res) => {
     }
 });
 
-// Aprobar transferencia desde panel de dueños / Clara y enviar QR por WhatsApp
+// Aprobar transferencia desde panel de dueños / Clara y enviar boleto bonito por WhatsApp
 app.post('/api/aprobar-transferencia', async (req, res) => {
     try {
-        const { codigo } = req.body;
+        const { codigo, skipWa } = req.body;
         if (!codigo) return res.status(400).json({ ok: false, error: 'Código requerido.' });
 
         const baseCode = codigo.split('-').slice(0, 2).join('-');
         const qResp = await axios.get(
-            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*&select=id,numero_asiento,viajes_diarios(fecha,corridas(origen,destino,hora_salida)),pasajeros(nombre,whatsapp_id,telefono)`,
+            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*&select=id,numero_asiento,viajes_diarios(fecha,corridas(origen,destino,hora_salida)),pasajeros(nombre,whatsapp_id,telefono),paradas(nombre_parada)`,
             { headers: supaHeaders() }
         );
         const rows = qResp.data || [];
@@ -608,14 +618,37 @@ app.post('/api/aprobar-transferencia', async (req, res) => {
         const [hh, mm] = horaRaw.split(':');
         const hNum = parseInt(hh, 10);
         const h12 = `${String(hNum % 12 || 12).padStart(2, '0')}:${mm} ${hNum >= 12 ? 'PM' : 'AM'}`;
+        const pasajero = first.pasajeros?.nombre || 'Pasajero';
+        const origen = c.origen || 'Teziutlán';
+        const destino = c.destino || 'Puebla';
+        const bajada = first.paradas?.nombre_parada || 'Terminal / Base';
+        const totalMXN = rows.length * PRECIO_BOLETO;
+        const qrDataUrl = await QRCode.toDataURL(baseCode, { width: 220, margin: 1 });
 
-        if (tel && !tel.startsWith('LOCAL') && !tel.startsWith('ABORDO') && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+        if (!skipWa && tel && !tel.startsWith('LOCAL') && !tel.startsWith('ABORDO') && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
             const qrUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(baseCode)}`;
-            const caption = `✅ *¡Transferencia Aprobada - Pase Oficial MOVEXA!*\n\n• *Código:* ${baseCode}\n• *Pasajero:* ${first.pasajeros?.nombre || 'Pasajero'}\n• *Ruta:* ${c.origen || ''} ➔ ${c.destino || ''}\n• *Fecha:* ${fecha} (${h12})\n• *Asientos:* ${seatsTxt}\n• *Pago:* Transferencia Confirmada\n\nPresenta este código QR al abordar. ¡Buen viaje! 🚐`;
+            const caption = `✅ *¡Transferencia Aprobada - Pase Oficial MOVEXA!*\n\n• *Código:* ${baseCode}\n• *Pasajero:* ${pasajero}\n• *Ruta:* ${origen} ➔ ${destino}\n• *Fecha:* ${fecha} (${h12})\n• *Asientos:* ${seatsTxt}\n• *Pago:* Transferencia Confirmada\n\nPresenta este código QR al abordar. ¡Buen viaje! 🚐`;
             await sendImageMessage(tel, qrUrl, caption);
         }
 
-        return res.json({ ok: true, message: 'Transferencia aprobada y boleto QR enviado.' });
+        return res.json({
+            ok: true,
+            message: 'Transferencia aprobada.',
+            ticketData: {
+                codigo: baseCode,
+                pasajero,
+                telefono: tel,
+                origen,
+                destino,
+                fecha,
+                hora: h12,
+                asientos: seatsTxt,
+                count: rows.length,
+                bajada,
+                totalMXN,
+                qrDataUrl
+            }
+        });
     } catch (err) {
         console.error('❌ Error en POST /api/aprobar-transferencia:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'No se pudo aprobar la transferencia.' });
@@ -657,7 +690,7 @@ app.post('/api/cancelar-reserva', async (req, res) => {
     }
 });
 
-// Mover reservación a otro horario o fecha (mismo código, reasigna asientos elegidos o automáticos)
+// Mover reservación a otro horario o fecha (mismo código, reasigna asientos si están ocupados)
 app.post('/api/mover-horario', async (req, res) => {
     try {
         const { codigo, nuevaCorrida, nuevaFecha, nuevosAsientos } = req.body;
@@ -928,6 +961,34 @@ async function sendTextMessage(to, textBody) {
         console.log(`✅ Respuesta enviada a ${to}:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API:', err.response?.data || err.message);
+    }
+}
+
+async function sendCtaUrlButton(to, headerText, bodyText, displayText, url) {
+    try {
+        const resp = await axios.post(
+            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
+            {
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: to,
+                type: 'interactive',
+                interactive: {
+                    type: 'cta_url',
+                    header: { type: 'text', text: headerText },
+                    body: { text: bodyText },
+                    footer: { text: 'MOVEXA Transporte Express' },
+                    action: {
+                        name: 'cta_url',
+                        parameters: { display_text: displayText, url: url }
+                    }
+                }
+            },
+            { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+        );
+        console.log(`✅ Botón CTA URL enviado a ${to}:`, resp.data);
+    } catch (err) {
+        console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendCtaUrlButton):', err.response?.data || err.message);
     }
 }
 
