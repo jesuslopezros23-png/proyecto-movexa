@@ -28,6 +28,7 @@
         }
     </script>
     <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <style>
         .seat-btn { width: 46px; height: 46px; border-radius: 11px; position: relative; transition: all 0.15s ease; }
         .seat-arm-l { position: absolute; left: -3px; top: 8px; bottom: 8px; width: 4px; border-radius: 3px; }
@@ -186,7 +187,7 @@
             </div>
         </div>
 
-        <!-- Tarjeta 4: Manifiesto y Reporte de Salida a Clara -->
+        <!-- Tarjeta 4: Manifiesto y Reporte de Salida -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
             <div class="flex justify-between items-center">
                 <div>
@@ -199,7 +200,7 @@
             <div id="passengerList" class="space-y-2 text-xs font-medium max-h-72 overflow-y-auto pr-1"></div>
 
             <button type="button" onclick="sendDepartureReport()" id="btnReportClara" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-3 rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center gap-2">
-                📋 Enviar Reporte de Salida a Clara
+                📋 Enviar Reporte de Salida
             </button>
         </div>
 
@@ -1062,20 +1063,60 @@
 
             const lines = boarded.map(r => `• #${r.asientoNum} ${r.pasajero} (${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf' : 'Efectivo'}) - ${r.bajada}`);
             const resumenTexto = `🚐 *REPORTE DE SALIDA - MOVEXA*\n\n• *Unidad:* Urvan #${activeUnit}\n• *Corrida:* ${trip.label}\n• *Fecha:* ${fecha}\n• *Ocupación Abordada:* ${boarded.length} / ${capacity} asientos\n\n💰 *Resumen de Cobro:*\n• Efectivo: ${efectivo.length} pax ($${totalEf.toLocaleString('es-MX')} MXN)\n• Transferencia: ${transf.length} pax ($${totalTr.toLocaleString('es-MX')} MXN)\n• *TOTAL:* $${totalAll.toLocaleString('es-MX')} MXN\n\n📋 *Lista de Abordados:*\n${lines.length ? lines.join('\n') : '(Sin pasajeros abordados)'}`;
+            const caption = `🚐 *Corte Urvan #${activeUnit}* · ${trip.label} (${fecha}) · ${boarded.length}/${capacity} pax · Total: *$${totalAll.toLocaleString('es-MX')} MXN*`;
 
             const btn = document.getElementById('btnReportClara');
             btn.disabled = true;
+            btn.innerText = '⏳ Generando corte...';
+
+            let imageBase64 = null;
+            try {
+                if (typeof html2canvas === 'function') {
+                    document.getElementById('repUnitLabel').innerText = `Urvan #${activeUnit}`;
+                    document.getElementById('repDateLabel').innerText = fecha;
+                    document.getElementById('repTripLabel').innerText = trip.label;
+                    document.getElementById('repOccLabel').innerText = `${boarded.length} / ${capacity} pax`;
+                    document.getElementById('repCashTotal').innerText = `$${totalEf.toLocaleString('es-MX')}`;
+                    document.getElementById('repCashCount').innerText = `${efectivo.length} pax`;
+                    document.getElementById('repTransfTotal').innerText = `$${totalTr.toLocaleString('es-MX')}`;
+                    document.getElementById('repTransfCount').innerText = `${transf.length} pax`;
+                    document.getElementById('repGrandTotal').innerText = `$${totalAll.toLocaleString('es-MX')}`;
+                    document.getElementById('repTotalCount').innerText = `${boarded.length} abordados`;
+
+                    const tbody = document.getElementById('repTableBody');
+                    tbody.innerHTML = boarded.length
+                        ? boarded.map(r => `
+                            <tr>
+                                <td class="py-1.5 px-2 font-mono font-extrabold text-blue-700">#${r.asientoNum}</td>
+                                <td class="py-1.5 px-2 font-bold text-slate-900">${r.pasajero}</td>
+                                <td class="py-1.5 px-2 text-slate-600">${r.bajada}</td>
+                                <td class="py-1.5 px-2 text-right font-bold ${r.pago === 'PAGADO_TRANSFERENCIA' ? 'text-blue-700' : 'text-emerald-700'}">${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf.' : 'Efectivo'}</td>
+                            </tr>
+                        `).join('')
+                        : '<tr><td colspan="4" class="py-4 text-center text-slate-400 italic">Sin pasajeros abordados</td></tr>';
+
+                    const canvas = await html2canvas(document.getElementById('reportCaptureArea'), {
+                        scale: 2,
+                        backgroundColor: '#ffffff',
+                        useCORS: true
+                    });
+                    imageBase64 = canvas.toDataURL('image/png');
+                }
+            } catch (_) {
+                imageBase64 = null;
+            }
+
             btn.innerText = '⏳ Enviando reporte...';
 
             try {
                 const resp = await fetch(`${API_BASE}/api/reporte-salida`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ resumenTexto })
+                    body: JSON.stringify({ resumenTexto, imageBase64, caption })
                 });
                 const data = await resp.json();
                 if (data.sentViaBot) {
-                    alert('✅ Reporte de salida enviado automáticamente al WhatsApp de Clara.');
+                    alert('✅ Reporte de salida enviado automáticamente por WhatsApp.');
                 } else if (data.claraWhatsapp) {
                     window.open(`https://wa.me/${data.claraWhatsapp}?text=${encodeURIComponent(resumenTexto)}`, '_blank');
                 } else {
@@ -1085,7 +1126,7 @@
                 window.open(`https://wa.me/?text=${encodeURIComponent(resumenTexto)}`, '_blank');
             } finally {
                 btn.disabled = false;
-                btn.innerText = '📋 Enviar Reporte de Salida a Clara';
+                btn.innerText = '📋 Enviar Reporte de Salida';
             }
         }
 
@@ -1156,5 +1197,57 @@
             });
         }
     </script>
+    <!-- Área oculta para generar Hoja de Corte PNG limpia -->
+    <div id="reportCaptureArea" class="fixed -left-[9999px] top-0 w-[560px] bg-white text-slate-900 p-6 font-sans">
+        <div class="border-2 border-slate-900 rounded-3xl overflow-hidden">
+            <div class="bg-slate-950 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white text-slate-950 flex items-center justify-center font-extrabold text-lg">M</div>
+                    <div>
+                        <p class="text-[10px] font-bold tracking-[0.2em] text-sky-300 uppercase">Hoja de Corte de Salida</p>
+                        <h3 class="text-lg font-extrabold tracking-wide">MOVEXA</h3>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs font-extrabold text-white" id="repUnitLabel">Urvan #1</p>
+                    <p class="text-[11px] font-mono text-slate-300" id="repDateLabel">2026-12-16</p>
+                </div>
+            </div>
+            <div class="bg-blue-50 border-b border-blue-200 px-5 py-2.5 flex justify-between items-center text-xs">
+                <span class="font-extrabold text-blue-900" id="repTripLabel">05:00 AM · Puebla ➔ Teziutlán</span>
+                <span class="font-mono font-extrabold bg-blue-600 text-white px-2.5 py-0.5 rounded-full" id="repOccLabel">0 / 13</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 p-4 bg-slate-50 border-b border-slate-200">
+                <div class="bg-white border border-slate-200 rounded-2xl p-2.5 text-center">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Efectivo</p>
+                    <p class="text-base font-extrabold text-emerald-700 font-mono" id="repCashTotal">$0</p>
+                    <p class="text-[10px] text-slate-500" id="repCashCount">0 pax</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-2.5 text-center">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Transferencia</p>
+                    <p class="text-base font-extrabold text-blue-700 font-mono" id="repTransfTotal">$0</p>
+                    <p class="text-[10px] text-slate-500" id="repTransfCount">0 pax</p>
+                </div>
+                <div class="bg-slate-900 text-white rounded-2xl p-2.5 text-center">
+                    <p class="text-[10px] font-bold text-sky-300 uppercase">Total Salida</p>
+                    <p class="text-base font-extrabold font-mono" id="repGrandTotal">$0</p>
+                    <p class="text-[10px] text-slate-300" id="repTotalCount">0 pax</p>
+                </div>
+            </div>
+            <div class="p-4">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b-2 border-slate-200 text-[10px] text-slate-500 uppercase">
+                            <th class="py-1.5 px-2">#</th>
+                            <th class="py-1.5 px-2">Pasajero</th>
+                            <th class="py-1.5 px-2">Bajada</th>
+                            <th class="py-1.5 px-2 text-right">Pago</th>
+                        </tr>
+                    </thead>
+                    <tbody id="repTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

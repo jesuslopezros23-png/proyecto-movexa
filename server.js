@@ -140,7 +140,7 @@ async function getOrCreateViaje(scheduleCode, fecha) {
     }
 
     const viajeResp = await axios.get(
-        `${SUPABASE_BASE}/rest/v1/viajes_diarios?corrida_id=eq.${corridaId}&fecha=eq.${fecha}&select=id,unidad_id`,
+        `${SUPABASE_BASE}/rest/v1/viajes_diarios?corrida_id=eq.${corridaId}&fecha=eq.${fecha}&select=id,unidad_id,estatus`,
         { headers: supaHeaders() }
     );
     if (viajeResp.data?.[0]) return viajeResp.data[0];
@@ -198,7 +198,7 @@ app.get('/api/asientos', async (req, res) => {
             }
         }
 
-        return res.json({ ok: true, viajeId: viaje.id, ocupados, retenidos });
+        return res.json({ ok: true, viajeId: viaje.id, cancelado: viaje.estatus === 'CANCELADO', ocupados, retenidos });
     } catch (err) {
         console.error('❌ Error en GET /api/asientos:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'No se pudo consultar disponibilidad' });
@@ -277,6 +277,9 @@ app.post('/api/reservar', async (req, res) => {
         }
 
         const viaje = await getOrCreateViaje(corrida, fechaViaje);
+        if (viaje.estatus === 'CANCELADO') {
+            return res.status(400).json({ ok: false, error: 'Esta corrida fue cancelada para esta fecha. Por favor elige otro horario.' });
+        }
 
         let pasajeroId = null;
         if (telefono) {
@@ -406,6 +409,9 @@ app.post('/api/venta-rapida', async (req, res) => {
         const nombrePasajero = (nombre || '').trim() || 'Pasajero Abordo';
 
         const viaje = await getOrCreateViaje(corrida, fechaViaje);
+        if (viaje.estatus === 'CANCELADO') {
+            return res.status(400).json({ ok: false, error: 'Esta corrida fue cancelada.' });
+        }
         const insPas = await axios.post(
             `${SUPABASE_BASE}/rest/v1/pasajeros`,
             { nombre: nombrePasajero, telefono: 'ABORDO-' + Math.floor(100000 + Math.random() * 900000), whatsapp_id: null },
@@ -492,12 +498,12 @@ app.get('/api/reservaciones', async (req, res) => {
     try {
         const fecha = req.query.fecha || getTodayMexico();
         const viajesResp = await axios.get(
-            `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${fecha}&select=id,unidad_id,corridas(origen,destino,hora_salida)`,
+            `${SUPABASE_BASE}/rest/v1/viajes_diarios?fecha=eq.${fecha}&select=id,unidad_id,estatus,corridas(origen,destino,hora_salida)`,
             { headers: supaHeaders() }
         );
         const viajes = viajesResp.data || [];
         if (viajes.length === 0) {
-            return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: [] });
+            return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: [], canceladas: [] });
         }
 
         const viajeMap = {};
@@ -546,7 +552,24 @@ app.get('/api/reservaciones', async (req, res) => {
                 };
             });
 
-        return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: lista });
+        const canceladas = viajes
+            .filter(v => v.estatus === 'CANCELADO')
+            .map(v => {
+                const c = v.corridas || {};
+                const entry = Object.entries(CORRIDA_MAP).find(([, info]) =>
+                    info.origen === c.origen && info.destino === c.destino && info.hora === c.hora_salida
+                );
+                return {
+                    corridaCode: entry ? entry[0] : null,
+                    origen: c.origen,
+                    destino: c.destino,
+                    horaSalida: c.hora_salida,
+                    unidadId: v.unidad_id || 1
+                };
+            })
+            .filter(x => x.corridaCode);
+
+        return res.json({ ok: true, fecha, precioBoleto: PRECIO_BOLETO, reservaciones: lista, canceladas });
     } catch (err) {
         console.error('❌ Error en GET /api/reservaciones:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'Error consultando reservaciones.' });
@@ -762,15 +785,46 @@ app.post('/api/mover-horario', async (req, res) => {
     }
 });
 
-// Enviar reporte de salida de la corrida al WhatsApp de Clara
+// Cancelar o reactivar una corrida completa para una fecha
+app.post('/api/corrida-estatus', async (req, res) => {
+    try {
+        const fecha = String(req.body?.fecha || getTodayMexico()).trim();
+        const corrida = String(req.body?.corrida || '').trim();
+        const estatus = String(req.body?.estatus || '').toUpperCase() === 'CANCELADO' ? 'CANCELADO' : 'PROGRAMADO';
+        if (!CORRIDA_MAP[corrida]) {
+            return res.status(400).json({ ok: false, error: 'Corrida inválida.' });
+        }
+        const viaje = await getOrCreateViaje(corrida, fecha);
+        await axios.patch(
+            `${SUPABASE_BASE}/rest/v1/viajes_diarios?id=eq.${viaje.id}`,
+            { estatus },
+            { headers: supaHeaders() }
+        );
+        return res.json({ ok: true, fecha, corrida, estatus });
+    } catch (err) {
+        console.error('❌ Error en POST /api/corrida-estatus:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'No se pudo actualizar el estado de la corrida.' });
+    }
+});
+
+// Enviar reporte de salida de la corrida al WhatsApp de Clara (imagen PNG o texto)
 app.post('/api/reporte-salida', async (req, res) => {
     try {
-        const { resumenTexto } = req.body;
-        if (!resumenTexto) return res.status(400).json({ ok: false, error: 'Resumen vacío.' });
+        const { resumenTexto, imageBase64, caption } = req.body;
+        if (!resumenTexto && !imageBase64) return res.status(400).json({ ok: false, error: 'Resumen vacío.' });
 
         if (CLARA_WHATSAPP && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+            if (imageBase64) {
+                const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+                const reportKey = `REPORTE-${Date.now()}`;
+                ticketImages.set(reportKey, Buffer.from(cleanBase64, 'base64'));
+                setTimeout(() => ticketImages.delete(reportKey), 30 * 60 * 1000);
+                const imgUrl = `https://proyecto-movexa.onrender.com/api/boleto-img/${encodeURIComponent(reportKey)}`;
+                await sendImageMessage(CLARA_WHATSAPP, imgUrl, caption || resumenTexto || '🚐 Hoja de Corte MOVEXA');
+                return res.json({ ok: true, sentViaBot: true, sentImage: true, claraWhatsapp: CLARA_WHATSAPP });
+            }
             await sendTextMessage(CLARA_WHATSAPP, resumenTexto);
-            return res.json({ ok: true, sentViaBot: true, claraWhatsapp: CLARA_WHATSAPP });
+            return res.json({ ok: true, sentViaBot: true, sentImage: false, claraWhatsapp: CLARA_WHATSAPP });
         }
         return res.json({ ok: true, sentViaBot: false, claraWhatsapp: CLARA_WHATSAPP });
     } catch (err) {
@@ -786,11 +840,12 @@ app.post('/api/exportar-sheets', async (req, res) => {
         }
         const fecha = req.body?.fecha || getTodayMexico();
         const reservaciones = Array.isArray(req.body?.reservaciones) ? req.body.reservaciones : [];
+        const canceladas = Array.isArray(req.body?.canceladas) ? req.body.canceladas : [];
         const precio = Number(req.body?.precioBoleto) || PRECIO_BOLETO;
 
         const resp = await axios.post(
             SHEETS_WEBHOOK_URL,
-            { fecha, precioBoleto: precio, reservaciones },
+            { fecha, precioBoleto: precio, reservaciones, canceladas },
             { headers: { 'Content-Type': 'application/json' }, timeout: 15000 }
         );
 
@@ -1112,27 +1167,34 @@ async function checkAndSendTripReminders() {
                     const base = String(r.codigo_reserva || '').split('-').slice(0, 2).join('-');
                     const tel = formatMexicanPhone(r.pasajeros?.whatsapp_id || r.pasajeros?.telefono || '');
                     if (!tel || tel.startsWith('LOCAL')) continue;
-                    if (!grouped.has(base)) {
-                        grouped.set(base, {
-                            base,
+                    if (!grouped.has(tel)) {
+                        grouped.set(tel, {
                             tel,
                             nombre: r.pasajeros?.nombre || 'Pasajero',
                             fechaCreacion: r.fecha_creacion || null,
-                            pago: r.estatus_pago || 'PENDIENTE',
+                            tienePendienteEfectivo: false,
+                            codigos: new Set(),
                             asientos: []
                         });
                     }
-                    grouped.get(base).asientos.push(`#${r.numero_asiento}`);
+                    const entry = grouped.get(tel);
+                    if (base) entry.codigos.add(base);
+                    if ((r.estatus_pago || 'PENDIENTE') === 'PENDIENTE') entry.tienePendienteEfectivo = true;
+                    if (r.fecha_creacion && (!entry.fechaCreacion || new Date(r.fecha_creacion) > new Date(entry.fechaCreacion))) {
+                        entry.fechaCreacion = r.fecha_creacion;
+                    }
+                    entry.asientos.push(Number(r.numero_asiento));
                 }
 
                 for (const g of grouped.values()) {
-                    const key = `${today}_${g.base}`;
+                    const key = `${today}_${v.id}_${g.tel}`;
                     if (sentReminders.has(key)) continue;
                     sentReminders.add(key);
 
                     const h12 = `${String(hh % 12 || 12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'pm' : 'am'}`;
                     const ruta = `${c.origen} ➔ ${c.destino}`;
-                    const asientosTxt = g.asientos.join(', ');
+                    const asientosTxt = [...new Set(g.asientos)].sort((a, b) => a - b).map(n => `#${n}`).join(', ');
+                    const codigosTxt = [...g.codigos].join(', ');
 
                     const hoursSinceBooking = g.fechaCreacion
                         ? (Date.now() - new Date(g.fechaCreacion).getTime()) / (1000 * 60 * 60)
@@ -1144,13 +1206,13 @@ async function checkAndSendTripReminders() {
                             h12,
                             ruta,
                             asientosTxt,
-                            g.base
+                            codigosTxt
                         ]);
                     } else {
-                        const notaPago = g.pago === 'PENDIENTE'
+                        const notaPago = g.tienePendienteEfectivo
                             ? '\n\n⚠️ *Pago en efectivo:* Por favor preséntate *15 minutos antes* para conservar tu lugar.'
                             : '';
-                        const msg = `⏰ *Recordatorio de Viaje - MOVEXA*\n\nHola *${g.nombre}*, te recordamos que tu viaje sale hoy en *30 minutos* (${h12}).\n\n• *Ruta:* ${ruta}\n• *Asientos:* ${asientosTxt}\n• *Código:* ${g.base}${notaPago}\n\n¡Buen viaje! 🚐`;
+                        const msg = `⏰ *Recordatorio de Viaje - MOVEXA*\n\nHola *${g.nombre}*, te recordamos que tu viaje sale hoy en *30 minutos* (${h12}).\n\n• *Ruta:* ${ruta}\n• *Asientos:* ${asientosTxt}\n• *Código(s):* ${codigosTxt}${notaPago}\n\n¡Buen viaje! 🚐`;
                         await sendTextMessage(g.tel, msg);
                     }
                 }

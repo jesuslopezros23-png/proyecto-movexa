@@ -637,6 +637,13 @@
                 const data = await resp.json();
                 occupiedSeats = (data.ok && Array.isArray(data.ocupados)) ? data.ocupados : [];
                 heldByOthers = (data.ok && Array.isArray(data.retenidos)) ? data.retenidos : [];
+                if (data.ok && data.cancelado) {
+                    selectedSeats = [];
+                    stopHoldTimer();
+                    document.getElementById('vanLayoutContainer').innerHTML = `<div class="py-8 px-4 text-center space-y-2"><p class="text-sm font-extrabold text-rose-600">🚫 Corrida Cancelada</p><p class="text-xs text-slate-500">Esta salida no operará en la fecha seleccionada. Por favor elige otro horario.</p></div>`;
+                    updateSelectionSummary();
+                    return;
+                }
             } catch (e) {
                 occupiedSeats = [];
                 heldByOthers = [];
@@ -914,7 +921,7 @@
                     const claraPhone = data.claraWhatsapp || claraWhatsappGlobal;
                     const waLink = document.getElementById('sendReceiptLink');
                     if (claraPhone) {
-                        const msg = `Hola, envío comprobante de transferencia MOVEXA:\n• Código: ${data.codigo}\n• Pasajero: ${name}\n• Ruta: ${orig} ➔ ${dest} (${fecha} ${timeShort})\n• Asientos: ${seatsText}\n• Total: $${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+                        const msg = `Comprobante ${data.codigo}`;
                         waLink.href = `https://wa.me/${claraPhone}?text=${encodeURIComponent(msg)}`;
                         waLink.classList.remove('hidden');
                     } else {

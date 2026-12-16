@@ -264,6 +264,10 @@
                         <tbody id="manifestTableBodyU1" class="divide-y divide-slate-100 text-slate-700"></tbody>
                     </table>
                 </div>
+                <div class="pt-2 border-t border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Control de Salidas (Cancelar si no viaja)</p>
+                    <div id="tripsControlU1" class="flex flex-wrap gap-2"></div>
+                </div>
             </div>
         </div>
 
@@ -312,6 +316,10 @@
                         </thead>
                         <tbody id="manifestTableBodyU2" class="divide-y divide-slate-100 text-slate-700"></tbody>
                     </table>
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Control de Salidas (Cancelar si no viaja)</p>
+                    <div id="tripsControlU2" class="flex flex-wrap gap-2"></div>
                 </div>
             </div>
         </div>
@@ -397,6 +405,7 @@
         const COMISION_POR_BOLETO = 5.00;
         let isDemoMode = false;
         let currentReservations = [];
+        let currentCancelledTrips = [];
         let precioBoleto = 200;
         let moveTargetCode = null;
         let moveRequiredSeats = 1;
@@ -521,6 +530,7 @@
                 const data = await resp.json();
                 if (data.ok) {
                     currentReservations = data.reservaciones || [];
+                    currentCancelledTrips = data.canceladas || [];
                     precioBoleto = data.precioBoleto || 200;
                 } else {
                     currentReservations = [];
@@ -577,6 +587,8 @@
         function renderAllTables() {
             renderUnitTable(1);
             renderUnitTable(2);
+            renderTripsControl(1);
+            renderTripsControl(2);
         }
 
         function renderUnitTable(unitNum) {
@@ -973,6 +985,65 @@
             }
         }
 
+        
+        const UNIT_SCHEDULES_META = {
+            1: [
+                { code: 'PUE-TEZ-0500', short: '05:00 AM Pue➔Tez', hora: '05:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-0800', short: '08:00 AM Tez➔Pue', hora: '08:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-1100', short: '11:00 AM Pue➔Tez', hora: '11:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'PUE-TEZ-1700', short: '05:00 PM Pue➔Tez', hora: '17:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-2000', short: '08:00 PM Tez➔Pue', hora: '20:00:00', origen: 'Teziutlán', destino: 'Puebla' }
+            ],
+            2: [
+                { code: 'TEZ-PUE-0500', short: '05:00 AM Tez➔Pue', hora: '05:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-0800', short: '08:00 AM Pue➔Tez', hora: '08:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-1100', short: '11:00 AM Tez➔Pue', hora: '11:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-1400', short: '02:00 PM Pue➔Tez', hora: '14:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'PUE-TEZ-2000', short: '08:00 PM Pue➔Tez', hora: '20:00:00', origen: 'Puebla', destino: 'Teziutlán' }
+            ]
+        };
+
+        function renderTripsControl(unitNum) {
+            const box = document.getElementById(unitNum === 1 ? 'tripsControlU1' : 'tripsControlU2');
+            if (!box) return;
+            const list = UNIT_SCHEDULES_META[unitNum] || [];
+            box.innerHTML = list.map(s => {
+                const isCancelled = currentCancelledTrips.some(c => c.corridaCode === s.code);
+                const paxCount = currentReservations.filter(r =>
+                    r.horaSalida === s.hora && r.origen === s.origen && r.destino === s.destino
+                ).length;
+                if (isCancelled) {
+                    return `<button type="button" onclick="toggleTripStatus('${s.code}', 'PROGRAMADO', ${paxCount})" class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-extrabold hover:bg-rose-100 transition">🚫 ${s.short} · CANCELADA (Reactivar)</button>`;
+                }
+                return `<button type="button" onclick="toggleTripStatus('${s.code}', 'CANCELADO', ${paxCount})" class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold hover:border-rose-300 hover:text-rose-700 transition">${s.short} (${paxCount} pax) · Cancelar</button>`;
+            }).join('');
+        }
+
+        async function toggleTripStatus(corrida, estatus, paxCount) {
+            const fecha = document.getElementById('datePicker').value;
+            if (estatus === 'CANCELADO') {
+                const msg = paxCount > 0
+                    ? `Esta corrida tiene ${paxCount} pasajero(s). Si la cancelas ya no aceptará nuevas reservas (recuerda mover a los pasajeros con "Cambio de Corrida"). ¿Continuar?`
+                    : `¿Cancelar esta corrida del ${fecha} para que nadie pueda reservarla?`;
+                if (!confirm(msg)) return;
+            }
+            try {
+                const resp = await fetch(`${API_BASE}/api/corrida-estatus`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fecha, corrida, estatus })
+                });
+                const data = await resp.json();
+                if (!data.ok) {
+                    alert(data.error || 'No se pudo cambiar el estado de la corrida.');
+                    return;
+                }
+                await loadDashboardData();
+            } catch (e) {
+                alert('Error de conexión al actualizar la corrida.');
+            }
+        }
+
         async function exportToGoogleSheets() {
             if (currentReservations.length === 0) {
                 alert("No hay reservaciones para enviar en esta fecha.");
@@ -990,7 +1061,8 @@
                     body: JSON.stringify({
                         fecha,
                         precioBoleto,
-                        reservaciones: currentReservations
+                        reservaciones: currentReservations,
+                        canceladas: currentCancelledTrips
                     })
                 });
                 const data = await resp.json();
