@@ -458,7 +458,33 @@
 
             const queue = getOfflineQueue();
             queue.forEach(item => {
+                if (item && item.type === 'VENTA_RAPIDA') {
+                    if (item.fecha === fecha) {
+                        const pagoEst = item.metodoPago === 'TRANSFERENCIA' ? 'PAGADO_TRANSFERENCIA' : 'PAGADO_EFECTIVO';
+                        (item.asientos || []).forEach(seatNum => {
+                            const exists = allDayReservations.some(r =>
+                                r.horaSalida === item.hora && r.origen === item.origen && r.destino === item.destino && r.asientoNum === seatNum
+                            );
+                            if (!exists) {
+                                allDayReservations.push({
+                                    horaSalida: item.hora,
+                                    origen: item.origen,
+                                    destino: item.destino,
+                                    asientoNum: seatNum,
+                                    pasajero: item.nombre || 'Pasajero Abordo',
+                                    bajada: item.bajada || 'Terminal',
+                                    codigo: `${item.tempCode}-${seatNum}`,
+                                    pago: pagoEst,
+                                    abordaje: 'ABORDADO',
+                                    metodoPago: item.metodoPago || 'EFECTIVO'
+                                });
+                            }
+                        });
+                    }
+                    return;
+                }
                 const qCode = typeof item === 'string' ? item : item.codigo;
+                if (!qCode) return;
                 const qMethod = typeof item === 'string' ? 'EFECTIVO' : (item.metodoPago || 'EFECTIVO');
                 const base = qCode.split('-').slice(0, 2).join('-');
                 allDayReservations.forEach(r => {
@@ -721,7 +747,51 @@
                 resDiv.className = 'p-3.5 rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-900 space-y-1';
                 resDiv.innerHTML = `<p class="font-extrabold text-sm text-emerald-700">✅ Venta Rápida Registrada (${quickPayMethod === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'})</p><p class="text-xs font-mono">Asientos: ${data.asientos.map(s => '#' + s).join(', ')} · $${data.totalMXN} MXN</p>`;
             } catch (e) {
-                alert('Error de conexión al registrar la venta rápida.');
+                const stopSel = document.getElementById('quickStopSelect');
+                const bajadaLabel = stopSel.options[stopSel.selectedIndex]?.text || 'Terminal';
+                const tempCode = 'OFFLINE-' + Date.now();
+                const offlineItem = {
+                    type: 'VENTA_RAPIDA',
+                    corrida: trip.code,
+                    hora: trip.hora,
+                    origen: trip.origen,
+                    destino: trip.destino,
+                    fecha,
+                    asientos: [...quickSelectedSeats],
+                    nombre,
+                    paradaId,
+                    bajada: bajadaLabel,
+                    metodoPago: quickPayMethod,
+                    tempCode
+                };
+                const queue = getOfflineQueue();
+                queue.push(offlineItem);
+                saveOfflineQueue(queue);
+
+                const pagoEst = quickPayMethod === 'TRANSFERENCIA' ? 'PAGADO_TRANSFERENCIA' : 'PAGADO_EFECTIVO';
+                quickSelectedSeats.forEach(seatNum => {
+                    allDayReservations.push({
+                        horaSalida: trip.hora,
+                        origen: trip.origen,
+                        destino: trip.destino,
+                        asientoNum: seatNum,
+                        pasajero: nombre,
+                        bajada: bajadaLabel,
+                        codigo: `${tempCode}-${seatNum}`,
+                        pago: pagoEst,
+                        abordaje: 'ABORDADO',
+                        metodoPago: quickPayMethod
+                    });
+                });
+                localStorage.setItem(`movexa_manifest_${fecha}`, JSON.stringify(allDayReservations));
+                renderManifest();
+                updateNetworkUI(false);
+                closeQuickSaleModal();
+
+                const resDiv = document.getElementById('scanResult');
+                resDiv.classList.remove('hidden');
+                resDiv.className = 'p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 space-y-1';
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-amber-800">🟠 Venta Rápida Guardada (Modo Offline)</p><p class="text-xs font-mono">Asientos: ${quickSelectedSeats.map(s => '#' + s).join(', ')} · $${quickSelectedSeats.length * 200} MXN · Se subirá al recuperar señal.</p>`;
             } finally {
                 btn.disabled = false;
                 btn.innerText = 'Cobrar y Abordar';
@@ -942,15 +1012,31 @@
 
             const remaining = [];
             for (const item of queue) {
-                const codigo = typeof item === 'string' ? item : item.codigo;
-                const metodoPago = typeof item === 'string' ? 'EFECTIVO' : (item.metodoPago || 'EFECTIVO');
                 try {
-                    const r = await fetch(`${API_BASE}/api/abordar`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ codigo, metodoPago })
-                    });
-                    if (!r.ok) remaining.push(item);
+                    if (item && item.type === 'VENTA_RAPIDA') {
+                        const r = await fetch(`${API_BASE}/api/venta-rapida`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                corrida: item.corrida,
+                                fecha: item.fecha,
+                                asientos: item.asientos,
+                                nombre: item.nombre,
+                                paradaId: item.paradaId,
+                                metodoPago: item.metodoPago || 'EFECTIVO'
+                            })
+                        });
+                        if (!r.ok && r.status >= 500) remaining.push(item);
+                    } else {
+                        const codigo = typeof item === 'string' ? item : item.codigo;
+                        const metodoPago = typeof item === 'string' ? 'EFECTIVO' : (item.metodoPago || 'EFECTIVO');
+                        const r = await fetch(`${API_BASE}/api/abordar`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ codigo, metodoPago })
+                        });
+                        if (!r.ok) remaining.push(item);
+                    }
                 } catch (_) {
                     remaining.push(item);
                 }
