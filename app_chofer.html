@@ -187,7 +187,7 @@
             </div>
         </div>
 
-        <!-- Tarjeta 4: Manifiesto y Reporte de Salida -->
+        <!-- Tarjeta 4: Manifiesto y Reporte de Salida a Clara -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
             <div class="flex justify-between items-center">
                 <div>
@@ -1106,28 +1106,41 @@
                 imageBase64 = null;
             }
 
-            btn.innerText = '⏳ Enviando reporte...';
-
             try {
-                const resp = await fetch(`${API_BASE}/api/reporte-salida`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ resumenTexto, imageBase64, caption })
-                });
-                const data = await resp.json();
-                if (data.sentViaBot) {
-                    alert('✅ Reporte de salida enviado automáticamente por WhatsApp.');
-                } else if (data.claraWhatsapp) {
-                    window.open(`https://wa.me/${data.claraWhatsapp}?text=${encodeURIComponent(resumenTexto)}`, '_blank');
+                if (imageBase64) {
+                    await shareOrDownloadReportPng(imageBase64, caption, fecha);
                 } else {
                     window.open(`https://wa.me/?text=${encodeURIComponent(resumenTexto)}`, '_blank');
                 }
-            } catch (e) {
-                window.open(`https://wa.me/?text=${encodeURIComponent(resumenTexto)}`, '_blank');
             } finally {
                 btn.disabled = false;
                 btn.innerText = '📋 Enviar Reporte de Salida';
             }
+        }
+
+        async function shareOrDownloadReportPng(imgBase64, captionText, fecha) {
+            try {
+                const res = await fetch(imgBase64);
+                const blob = await res.blob();
+                const file = new File([blob], `Hoja_Corte_MOVEXA_${fecha || 'hoy'}.png`, { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Hoja de Corte MOVEXA',
+                        text: captionText
+                    });
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+            const a = document.createElement('a');
+            a.href = imgBase64;
+            a.download = `Hoja_Corte_MOVEXA_${fecha || 'hoy'}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            alert('📥 Imagen del corte descargada. Ya puedes enviarla por WhatsApp.');
         }
 
         window.addEventListener('online', () => {
