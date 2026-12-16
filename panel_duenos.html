@@ -23,15 +23,15 @@
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-12">
 
-    <!-- Pantalla de Bloqueo PIN para Dueños -->
+    <!-- Pantalla de Bloqueo PIN para Dueños / Base (Clara) -->
     <div id="ownerPinOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-800 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-blue-700/25">
                 <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
             <div>
-                <h2 class="text-xl font-extrabold text-slate-900">Panel de Dueños</h2>
-                <p class="text-xs text-slate-500 mt-1">Ingresa tu PIN de acceso para ver ingresos y comisiones</p>
+                <h2 class="text-xl font-extrabold text-slate-900">Panel de Dueños y Base</h2>
+                <p class="text-xs text-slate-500 mt-1">Ingresa tu PIN de acceso para ver ingresos y aprobar transferencias</p>
             </div>
             <input type="password" inputmode="numeric" maxlength="10" id="ownerPinInput" placeholder="••••" onkeydown="if(event.key==='Enter') unlockOwnerPanel()" class="w-full text-center text-2xl tracking-[0.5em] font-mono font-bold bg-slate-50 border-2 border-slate-200 rounded-2xl py-3 px-4 focus:outline-none focus:border-blue-600">
             <p id="ownerPinError" class="hidden text-xs font-bold text-rose-600"></p>
@@ -61,7 +61,47 @@
         </div>
     </div>
 
-    <!-- Header Azul Ejecutivo (Mismo diseño que Selector y Chofer) -->
+    <!-- Modal Mover de Horario / Fecha -->
+    <div id="moveModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-blue-200 space-y-4">
+            <div>
+                <span class="inline-block bg-blue-100 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Cambio de Corrida</span>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-1">Mover Boleto <span id="moveModalCode" class="font-mono text-blue-700"></span></h3>
+                <p class="text-xs text-slate-500" id="moveModalPassenger">—</p>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nueva Fecha</label>
+                    <input type="date" id="moveNewDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nuevo Horario</label>
+                    <select id="moveNewSchedule" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                        <optgroup label="Teziutlán ➔ Puebla">
+                            <option value="TEZ-PUE-0500">05:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-PUE-0800">08:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-PUE-1100">11:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="TEZ-PUE-2000">08:00 PM | Teziutlán ➔ Puebla</option>
+                        </optgroup>
+                        <optgroup label="Puebla ➔ Teziutlán">
+                            <option value="PUE-TEZ-0500">05:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-TEZ-0800">08:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-TEZ-1100">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-TEZ-1400">02:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-TEZ-1700">05:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="PUE-TEZ-2000">08:00 PM | Puebla ➔ Teziutlán</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="closeMoveModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">Cancelar</button>
+                <button type="button" onclick="confirmMoveSchedule()" id="btnConfirmMove" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-sm">Guardar Cambio</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Azul Ejecutivo -->
     <div class="w-full bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white pt-6 pb-16 px-4 md:px-8 shadow-lg">
         <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div class="flex items-center gap-3">
@@ -76,7 +116,7 @@
                         <h1 class="text-2xl font-extrabold tracking-wider">MOVEXA</h1>
                         <span class="bg-white/15 border border-white/25 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Panel de Dueños</span>
                     </div>
-                    <p class="text-xs text-sky-100 mt-0.5">Corte diario por fecha · Ingresos, Abordajes y Comisión por Uso</p>
+                    <p class="text-xs text-sky-100 mt-0.5">Corte diario por fecha · Ingresos, Transferencias y Cambios</p>
                 </div>
             </div>
 
@@ -99,7 +139,7 @@
 
     <div class="max-w-6xl mx-auto px-4 md:px-8 -mt-10 space-y-5">
 
-        <!-- Tarjeta 1: Selector de Día (Sin Miércoles, igual que Chofer y Selector) -->
+        <!-- Tarjeta 1: Selector de Día -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 md:p-5 shadow-xl shadow-blue-900/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mb-1.5">
@@ -114,37 +154,28 @@
             </div>
         </div>
 
-        <!-- Tarjeta 2: Cuentas Claras del Día (Cobrados vs Pendientes + Tu Parte de $5) -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <!-- Dinero Real Cobrado (Abordados) -->
+        <!-- Tarjeta 2: 3 KPIs Claros -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
-                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Ingresos Cobrados (Abordados)</p>
+                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Ingresos Cobrados</p>
                 <p class="text-3xl font-extrabold text-emerald-600 font-mono tabular-nums" id="kpiCobrado">$0.00 MXN</p>
-                <p class="text-[11px] text-slate-500 font-medium" id="kpiCobradoSub">0 boletos confirmados al abordar</p>
+                <p class="text-[11px] text-slate-500 font-medium" id="kpiCobradoSub">💵 Efectivo: $0 · 📲 Transf: $0</p>
             </div>
 
-            <!-- Reservados Aún Pendientes -->
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
-                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Por Cobrar / No Abordados</p>
+                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Por Cobrar / Validar</p>
                 <p class="text-3xl font-extrabold text-amber-500 font-mono tabular-nums" id="kpiPendiente">$0.00 MXN</p>
-                <p class="text-[11px] text-slate-500 font-medium" id="kpiPendienteSub">0 boletos pendientes (no generan comisión)</p>
+                <p class="text-[11px] text-slate-500 font-medium" id="kpiPendienteSub">0 boletos pendientes</p>
             </div>
 
-            <!-- Tu Parte: $5.00 MXN por boleto SÍ abordado -->
+            <!-- Único recuadro azul de Comisión Sistema ($5 c/u) -->
             <div class="bg-gradient-to-br from-blue-700 to-blue-900 text-white p-5 rounded-3xl shadow-xl shadow-blue-900/15 space-y-1 border border-blue-600">
                 <div class="flex items-center justify-between">
                     <p class="text-[11px] text-sky-200 font-bold uppercase tracking-wider">Comisión Sistema ($5 c/u)</p>
                     <span class="bg-white/15 text-[10px] font-bold px-2 py-0.5 rounded-full">Solo Abordados</span>
                 </div>
                 <p class="text-3xl font-extrabold text-white font-mono tabular-nums" id="kpiComision">$0.00 MXN</p>
-                <p class="text-[11px] text-sky-100 font-medium" id="kpiComisionSub">0 boletos abordados × $5.00 MXN</p>
-            </div>
-
-            <!-- Libre para MOVEXA -->
-            <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 space-y-1">
-                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Libre para MOVEXA</p>
-                <p class="text-3xl font-extrabold text-blue-700 font-mono tabular-nums" id="kpiNeto">$0.00 MXN</p>
-                <p class="text-[11px] text-slate-500 font-medium" id="kpiNetoSub">Cobrados menos comisión ($5/boleto)</p>
+                <p class="text-[11px] text-sky-100 font-medium" id="kpiComisionSub">0 boletos abordados</p>
             </div>
         </div>
 
@@ -156,9 +187,8 @@
                     <p class="text-2xl font-extrabold text-slate-900 font-mono tabular-nums" id="u1Revenue">$0.00 MXN</p>
                     <p class="text-xs text-slate-500" id="u1Passengers">0 Abordados · 0 Pendientes</p>
                 </div>
-                <div class="text-right space-y-1">
+                <div class="text-right">
                     <span class="block bg-blue-50 text-blue-700 text-xs font-bold font-mono px-3 py-1 rounded-xl border border-blue-200" id="u1Occupancy">0.0% Ocupación</span>
-                    <span class="block text-[11px] font-bold text-slate-500 font-mono" id="u1Comision">Comisión: $0.00</span>
                 </div>
             </div>
 
@@ -168,9 +198,8 @@
                     <p class="text-2xl font-extrabold text-slate-900 font-mono tabular-nums" id="u2Revenue">$0.00 MXN</p>
                     <p class="text-xs text-slate-500" id="u2Passengers">0 Abordados · 0 Pendientes</p>
                 </div>
-                <div class="text-right space-y-1">
+                <div class="text-right">
                     <span class="block bg-sky-50 text-sky-700 text-xs font-bold font-mono px-3 py-1 rounded-xl border border-sky-200" id="u2Occupancy">0.0% Ocupación</span>
-                    <span class="block text-[11px] font-bold text-slate-500 font-mono" id="u2Comision">Comisión: $0.00</span>
                 </div>
             </div>
         </div>
@@ -212,9 +241,9 @@
                             <th class="pb-3 px-2">Pasajero</th>
                             <th class="pb-3 px-2">Corrida</th>
                             <th class="pb-3 px-2">Asiento</th>
-                            <th class="pb-3 px-2">Bajada</th>
+                            <th class="pb-3 px-2">Pago</th>
                             <th class="pb-3 px-2">Abordaje</th>
-                            <th class="pb-3 px-2 text-right">Comisión ($5)</th>
+                            <th class="pb-3 px-2 text-right">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="manifestTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
@@ -230,14 +259,14 @@
         let isDemoMode = false;
         let currentReservations = [];
         let precioBoleto = 200;
+        let moveTargetCode = null;
 
         const demoReservations = [
-            { codigo: "MOVEXA-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
-            { codigo: "MOVEXA-948202", pasajero: "María Fernanda Ríos", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
-            { codigo: "MOVEXA-948203", pasajero: "Juan Pablo Hernández", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#3", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 2 },
-            { codigo: "MOVEXA-948204", pasajero: "Ana Luisa Gómez", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#4", bajada: "Parque Puebla", pago: "PENDIENTE", abordaje: "PENDIENTE", unidadId: 2 },
-            { codigo: "MOVEXA-948205", pasajero: "Roberto Salazar", corrida: "08:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO", abordaje: "ABORDADO", unidadId: 1 },
-            { codigo: "MOVEXA-948206", pasajero: "Elena Rostro", corrida: "08:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PENDIENTE", abordaje: "PENDIENTE", unidadId: 1 }
+            { codigo: "MOVEXA-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO_EFECTIVO", abordaje: "ABORDADO", unidadId: 2 },
+            { codigo: "MOVEXA-948202", pasajero: "María Fernanda Ríos", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#2", bajada: "Parque Puebla", pago: "PAGADO_TRANSFERENCIA", abordaje: "ABORDADO", unidadId: 2 },
+            { codigo: "MOVEXA-948203", pasajero: "Juan Pablo Hernández", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#3", bajada: "Plaza Dorada", pago: "PENDIENTE_TRANSFERENCIA", abordaje: "NO_ABORDADO", unidadId: 2 },
+            { codigo: "MOVEXA-948204", pasajero: "Ana Luisa Gómez", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#4", bajada: "Parque Puebla", pago: "PENDIENTE", abordaje: "NO_ABORDADO", unidadId: 2 },
+            { codigo: "MOVEXA-948205", pasajero: "Roberto Salazar", corrida: "08:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO_EFECTIVO", abordaje: "ABORDADO", unidadId: 1 }
         ];
 
         function isWednesday(dateStr) {
@@ -249,7 +278,7 @@
             const [y, m, d] = dateStr.split('-').map(Number);
             const dt = new Date(y, m - 1, d);
             if (dt.getDay() === 3) dt.setDate(dt.getDate() + 1);
-            return dt.toISOString().split('T')[0];
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         }
 
         function initDates() {
@@ -344,35 +373,39 @@
             renderTable();
         }
 
-        function updateKPIs() {
-            const abordadosList = currentReservations.filter(r => r.abordaje === 'ABORDADO');
-            const pendientesList = currentReservations.filter(r => r.abordaje !== 'ABORDADO');
+        function isPaidRow(r) {
+            return r.abordaje === 'ABORDADO' || r.pago === 'PAGADO_TRANSFERENCIA' || r.pago === 'PAGADO_EFECTIVO' || r.pago === 'PAGADO';
+        }
 
-            const cobrado = abordadosList.length * precioBoleto;
-            const pendiente = pendientesList.length * precioBoleto;
-            const comision = abordadosList.length * COMISION_POR_BOLETO;
-            const neto = cobrado - comision;
+        function updateKPIs() {
+            const paidList = currentReservations.filter(isPaidRow);
+            const pendingList = currentReservations.filter(r => !isPaidRow(r));
+            const boardedList = currentReservations.filter(r => r.abordaje === 'ABORDADO');
+
+            const transfPaid = paidList.filter(r => r.pago === 'PAGADO_TRANSFERENCIA');
+            const cashPaid = paidList.filter(r => r.pago !== 'PAGADO_TRANSFERENCIA');
+
+            const cobrado = paidList.length * precioBoleto;
+            const pendiente = pendingList.length * precioBoleto;
+            const comision = boardedList.length * COMISION_POR_BOLETO;
+
+            const pendTransf = pendingList.filter(r => r.pago === 'PENDIENTE_TRANSFERENCIA').length;
 
             document.getElementById('kpiCobrado').innerText = formatMXN(cobrado);
-            document.getElementById('kpiCobradoSub').innerText = `${abordadosList.length} boleto${abordadosList.length === 1 ? '' : 's'} abordado${abordadosList.length === 1 ? '' : 's'} × ${formatMXN(precioBoleto)}`;
+            document.getElementById('kpiCobradoSub').innerText = `💵 Efectivo: $${(cashPaid.length * precioBoleto).toLocaleString('es-MX')} · 📲 Transf: $${(transfPaid.length * precioBoleto).toLocaleString('es-MX')}`;
 
             document.getElementById('kpiPendiente').innerText = formatMXN(pendiente);
-            document.getElementById('kpiPendienteSub').innerText = `${pendientesList.length} sin abordar (no generan comisión)`;
+            document.getElementById('kpiPendienteSub').innerText = `${pendingList.length} pendientes (${pendTransf} por validar transf.)`;
 
             document.getElementById('kpiComision').innerText = formatMXN(comision);
-            document.getElementById('kpiComisionSub').innerText = `${abordadosList.length} abordados × $5.00 MXN`;
+            document.getElementById('kpiComisionSub').innerText = `${boardedList.length} boleto${boardedList.length === 1 ? '' : 's'} abordado${boardedList.length === 1 ? '' : 's'}`;
 
-            document.getElementById('kpiNeto').innerText = formatMXN(neto);
-            document.getElementById('kpiNetoSub').innerText = `Cobrados menos $${comision.toFixed(2)} de comisión`;
-
-            // Desglose por unidad
             const u1All = currentReservations.filter(r => r.unidadId === 1);
             const u1Abord = u1All.filter(r => r.abordaje === 'ABORDADO');
             const u1Pend = u1All.length - u1Abord.length;
             document.getElementById('u1Revenue').innerText = formatMXN(u1Abord.length * precioBoleto);
             document.getElementById('u1Passengers').innerText = `${u1Abord.length} Abordados · ${u1Pend} Pendientes`;
             document.getElementById('u1Occupancy').innerText = `${((u1All.length / 52) * 100).toFixed(1)}% Ocupación`;
-            document.getElementById('u1Comision').innerText = `Comisión: $${(u1Abord.length * COMISION_POR_BOLETO).toFixed(2)}`;
 
             const u2All = currentReservations.filter(r => r.unidadId !== 1);
             const u2Abord = u2All.filter(r => r.abordaje === 'ABORDADO');
@@ -380,7 +413,6 @@
             document.getElementById('u2Revenue').innerText = formatMXN(u2Abord.length * precioBoleto);
             document.getElementById('u2Passengers').innerText = `${u2Abord.length} Abordados · ${u2Pend} Pendientes`;
             document.getElementById('u2Occupancy').innerText = `${((u2All.length / 90) * 100).toFixed(1)}% Ocupación`;
-            document.getElementById('u2Comision').innerText = `Comisión: $${(u2Abord.length * COMISION_POR_BOLETO).toFixed(2)}`;
         }
 
         function renderTable() {
@@ -407,38 +439,145 @@
             filtered.forEach(r => {
                 const isBoarded = r.abordaje === 'ABORDADO';
                 const abordajeBadge = isBoarded
-                    ? '<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">✅ Abordado</span>'
-                    : '<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full font-bold">⏳ Pendiente</span>';
-                const comisionCell = isBoarded
-                    ? '<span class="font-mono font-extrabold text-blue-700">$5.00</span>'
-                    : '<span class="font-mono text-slate-400">$0.00</span>';
+                    ? '<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">✅ Abordado</span>'
+                    : '<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">⏳ Pendiente</span>';
+
+                let pagoBadge = '<span class="bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">💵 Por cobrar</span>';
+                if (r.pago === 'PENDIENTE_TRANSFERENCIA') {
+                    pagoBadge = '<span class="bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">⏳ Validar Transf.</span>';
+                } else if (r.pago === 'PAGADO_TRANSFERENCIA') {
+                    pagoBadge = '<span class="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">📲 Transferencia</span>';
+                } else if (r.pago === 'PAGADO_EFECTIVO' || r.pago === 'PAGADO') {
+                    pagoBadge = '<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">💵 Efectivo</span>';
+                }
+
+                const baseCode = r.codigo.split('-').slice(0, 2).join('-');
+                const approveBtn = r.pago === 'PENDIENTE_TRANSFERENCIA'
+                    ? `<button type="button" onclick="approveTransfer('${baseCode}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap shadow-sm">✅ Aprobar</button>`
+                    : '';
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-2 font-mono font-bold text-blue-600">${r.codigo}</td>
+                        <td class="py-3 px-2 font-mono font-bold text-blue-600 whitespace-nowrap">${r.codigo}</td>
                         <td class="py-3 px-2 font-bold text-slate-900">${r.pasajero}</td>
                         <td class="py-3 px-2 text-slate-600">${r.corrida}</td>
                         <td class="py-3 px-2 font-bold text-blue-700 font-mono">${r.asiento}</td>
-                        <td class="py-3 px-2 text-slate-700">${r.bajada}</td>
+                        <td class="py-3 px-2">${pagoBadge}</td>
                         <td class="py-3 px-2">${abordajeBadge}</td>
-                        <td class="py-3 px-2 text-right">${comisionCell}</td>
+                        <td class="py-3 px-2 text-right">
+                            <div class="inline-flex items-center gap-1 justify-end">
+                                ${approveBtn}
+                                <button type="button" onclick="openMoveModal('${baseCode}', '${r.pasajero.replace(/'/g, '')}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold px-2 py-1 rounded-lg text-[10px] whitespace-nowrap">🕒 Mover</button>
+                                <button type="button" onclick="cancelReservation('${baseCode}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold px-2 py-1 rounded-lg text-[10px] whitespace-nowrap">✖ Cancelar</button>
+                            </div>
+                        </td>
                     </tr>
                 `;
             });
         }
 
+        async function approveTransfer(codigo) {
+            if (isDemoMode) { alert('Desactiva el modo demo para aprobar transferencias reales.'); return; }
+            if (!confirm(`¿Confirmas que ya cayó el depósito para el boleto ${codigo}? Se enviará el pase QR al pasajero.`)) return;
+            try {
+                const resp = await fetch(`${API_BASE}/api/aprobar-transferencia`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ codigo })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    await loadDashboardData();
+                    alert('✅ Transferencia aprobada y boleto QR enviado por WhatsApp.');
+                } else {
+                    alert(data.error || 'No se pudo aprobar la transferencia.');
+                }
+            } catch (e) {
+                alert('Error de conexión al aprobar transferencia.');
+            }
+        }
+
+        async function cancelReservation(codigo) {
+            if (isDemoMode) { alert('Desactiva el modo demo para cancelar boletos reales.'); return; }
+            if (!confirm(`¿Seguro que deseas cancelar el boleto ${codigo} y liberar su(s) asiento(s)?`)) return;
+            try {
+                const resp = await fetch(`${API_BASE}/api/cancelar-reserva`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ codigo, motivo: 'CANCELADO' })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    await loadDashboardData();
+                } else {
+                    alert(data.error || 'No se pudo cancelar.');
+                }
+            } catch (e) {
+                alert('Error de conexión al cancelar.');
+            }
+        }
+
+        function openMoveModal(codigo, pasajero) {
+            if (isDemoMode) { alert('Desactiva el modo demo para mover boletos reales.'); return; }
+            moveTargetCode = codigo;
+            document.getElementById('moveModalCode').innerText = codigo;
+            document.getElementById('moveModalPassenger').innerText = pasajero;
+            document.getElementById('moveNewDate').value = document.getElementById('datePicker').value;
+            document.getElementById('moveModal').classList.remove('hidden');
+        }
+
+        function closeMoveModal() {
+            moveTargetCode = null;
+            document.getElementById('moveModal').classList.add('hidden');
+        }
+
+        async function confirmMoveSchedule() {
+            if (!moveTargetCode) return;
+            const nuevaFecha = document.getElementById('moveNewDate').value;
+            const nuevaCorrida = document.getElementById('moveNewSchedule').value;
+            if (!nuevaFecha || !nuevaCorrida) { alert('Elige fecha y horario.'); return; }
+            if (isWednesday(nuevaFecha)) { alert('Los miércoles son día de descanso.'); return; }
+
+            const btn = document.getElementById('btnConfirmMove');
+            btn.disabled = true;
+            btn.innerText = 'Moviendo...';
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/mover-horario`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ codigo: moveTargetCode, nuevaCorrida, nuevaFecha })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    closeMoveModal();
+                    await loadDashboardData();
+                    alert(`✅ Boleto movido a ${data.horario} (${nuevaFecha}). Se notificó por WhatsApp.`);
+                } else {
+                    alert(data.error || 'No se pudo mover el boleto.');
+                }
+            } catch (e) {
+                alert('Error de conexión al mover horario.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Guardar Cambio';
+            }
+        }
+
         async function unlockOwnerPanel() {
-            const pin = document.getElementById('ownerPinInput').value.trim();
+            const input = document.getElementById('ownerPinInput');
             const errEl = document.getElementById('ownerPinError');
             const btn = document.getElementById('ownerPinBtn');
-            errEl.classList.add('hidden');
+            const pin = (input.value || '').trim();
             if (!pin) {
-                errEl.innerText = 'Ingresa el PIN de acceso.';
+                errEl.textContent = 'Ingresa tu PIN de acceso.';
                 errEl.classList.remove('hidden');
                 return;
             }
             btn.disabled = true;
-            btn.innerText = 'Verificando...';
+            btn.textContent = 'Verificando...';
+            errEl.classList.add('hidden');
+
             try {
                 const resp = await fetch(`${API_BASE}/api/auth/verify`, {
                     method: 'POST',
@@ -449,25 +588,25 @@
                 if (data.ok) {
                     sessionStorage.setItem('movexa_owner_unlocked', 'true');
                     document.getElementById('ownerPinOverlay').classList.add('hidden');
-                    document.getElementById('ownerPinInput').value = '';
                     loadDashboardData();
                 } else {
-                    errEl.innerText = data.error || 'PIN incorrecto.';
+                    errEl.textContent = data.error || 'PIN incorrecto.';
                     errEl.classList.remove('hidden');
                 }
             } catch (e) {
-                errEl.innerText = 'Error de conexión con el servidor.';
+                errEl.textContent = 'Sin conexión para verificar el PIN.';
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Desbloquear Panel';
+                btn.textContent = 'Desbloquear Panel';
             }
         }
 
         function lockOwnerPanel() {
             sessionStorage.removeItem('movexa_owner_unlocked');
+            document.getElementById('ownerPinInput').value = '';
+            document.getElementById('ownerPinError').classList.add('hidden');
             document.getElementById('ownerPinOverlay').classList.remove('hidden');
-            document.getElementById('ownerPinInput').focus();
         }
 
         function openResetModal() {
@@ -476,7 +615,6 @@
             document.getElementById('resetPinInput').value = '';
             document.getElementById('resetPinError').classList.add('hidden');
             document.getElementById('resetModal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('resetPinInput').focus(), 100);
         }
 
         function closeResetModal() {
@@ -485,17 +623,18 @@
 
         async function confirmResetWithPin() {
             const fecha = document.getElementById('datePicker').value;
-            const pin = document.getElementById('resetPinInput').value.trim();
+            const pin = (document.getElementById('resetPinInput').value || '').trim();
             const errEl = document.getElementById('resetPinError');
             const btn = document.getElementById('confirmResetBtn');
-            errEl.classList.add('hidden');
             if (!pin) {
-                errEl.innerText = 'Ingresa la clave maestra.';
+                errEl.textContent = 'Ingresa la clave maestra.';
                 errEl.classList.remove('hidden');
                 return;
             }
             btn.disabled = true;
-            btn.innerText = 'Reiniciando...';
+            btn.textContent = 'Borrando...';
+            errEl.classList.add('hidden');
+
             try {
                 const resp = await fetch(`${API_BASE}/api/reservaciones?fecha=${encodeURIComponent(fecha)}`, {
                     method: 'DELETE',
@@ -507,15 +646,15 @@
                     await loadDashboardData();
                     alert('Día reiniciado a $0.00.');
                 } else {
-                    errEl.innerText = data.error || 'Clave incorrecta.';
+                    errEl.textContent = data.error || 'Clave incorrecta.';
                     errEl.classList.remove('hidden');
                 }
             } catch (e) {
-                errEl.innerText = 'Error de conexión al reiniciar.';
+                errEl.textContent = 'Error de conexión al reiniciar.';
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Confirmar Reinicio';
+                btn.textContent = 'Confirmar Reinicio';
             }
         }
 
@@ -541,9 +680,7 @@
                 });
                 const data = await resp.json();
                 if (data.ok) {
-                    if (data.sheetUrl) {
-                        window.open(data.sheetUrl, '_blank');
-                    }
+                    if (data.sheetUrl) window.open(data.sheetUrl, '_blank');
                     alert(`✅ Corte del ${fecha} guardado en Google Sheets.`);
                 } else {
                     alert(data.error || 'No se pudo enviar a Google Sheets.');

@@ -164,7 +164,7 @@
             </div>
         </div>
 
-        <!-- Tarjeta 2: Selector Múltiple de Asientos + Bloqueo Temporal -->
+        <!-- Tarjeta 2: Selector Múltiple de Asientos + Bloqueo Temporal + Forma de Pago -->
         <div class="bg-white rounded-3xl p-5 shadow-xl shadow-blue-900/10 border border-slate-200/80 space-y-4">
             <div class="flex justify-between items-start gap-2">
                 <div>
@@ -202,17 +202,14 @@
 
             <!-- Silueta Vehicular Vista Superior con Espejos y Llantas -->
             <div class="relative mx-auto max-w-[290px] py-1">
-                <!-- Espejos Retrovisores -->
                 <div class="absolute -left-2.5 top-11 w-3 h-5 bg-slate-700 rounded-l-lg border border-slate-800 shadow"></div>
                 <div class="absolute -right-2.5 top-11 w-3 h-5 bg-slate-700 rounded-r-lg border border-slate-800 shadow"></div>
-                <!-- Llantas Delanteras y Traseras -->
                 <div class="absolute -left-1.5 top-20 w-2 h-9 bg-slate-800 rounded-l-md"></div>
                 <div class="absolute -right-1.5 top-20 w-2 h-9 bg-slate-800 rounded-r-md"></div>
                 <div class="absolute -left-1.5 bottom-12 w-2 h-9 bg-slate-800 rounded-l-md"></div>
                 <div class="absolute -right-1.5 bottom-12 w-2 h-9 bg-slate-800 rounded-r-md"></div>
 
                 <div class="relative bg-white p-4 pt-3 rounded-t-[2.75rem] rounded-b-[1.75rem] border-[3px] border-slate-600 shadow-lg flex flex-col items-center space-y-2.5">
-                    <!-- Faros y Parabrisas -->
                     <div class="w-full bg-slate-100 rounded-t-[2rem] rounded-b-lg pt-2 pb-2 px-4 border border-slate-200 flex flex-col items-center">
                         <div class="w-full flex justify-between items-center px-3 mb-1.5">
                             <div class="w-7 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></div>
@@ -225,18 +222,68 @@
                 </div>
             </div>
 
+            <!-- Forma de Pago (Efectivo vs Transferencia) -->
+            <div class="space-y-2 pt-1">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">¿Cómo vas a pagar?</label>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="payCashBtn" onclick="selectPaymentMethod('EFECTIVO')" class="p-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-left transition">
+                        <div class="text-xs font-extrabold text-blue-900">💵 Efectivo</div>
+                        <p class="text-[10px] text-blue-700 font-medium mt-0.5 leading-snug">Pagas al chofer. Llega 15 min antes.</p>
+                    </button>
+                    <button type="button" id="payTransferBtn" onclick="selectPaymentMethod('TRANSFERENCIA')" class="p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-left hover:bg-slate-100 transition">
+                        <div class="text-xs font-extrabold text-slate-700">📲 Transferencia</div>
+                        <p class="text-[10px] text-slate-500 font-medium mt-0.5 leading-snug">Recibes QR al validar comprobante.</p>
+                    </button>
+                </div>
+            </div>
+
             <!-- Resumen de Total -->
             <div class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 flex justify-between items-center text-xs">
                 <span class="font-bold text-slate-600" id="summarySeatsText">0 asientos seleccionados</span>
                 <span class="font-extrabold text-blue-700 font-mono text-sm" id="summaryTotalText">$0.00 MXN</span>
             </div>
 
-            <button onclick="confirmBooking()" class="w-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm shadow-lg shadow-blue-600/25 active:scale-[0.99]">
+            <button id="btnConfirmBooking" onclick="confirmBooking()" class="w-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm shadow-lg shadow-blue-600/25 active:scale-[0.99]">
                 Confirmar y Generar Boleto
             </button>
         </div>
 
-        <!-- Tarjeta 3: Boleto Digital Completo (Capturable como PNG para WhatsApp y PDF) -->
+        <!-- Tarjeta 3A: Apartado Pendiente de Transferencia (Sin QR hasta que Clara apruebe) -->
+        <div id="transferPendingCard" class="hidden bg-white rounded-3xl p-5 shadow-xl shadow-blue-900/10 border-2 border-amber-300 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <span class="inline-block bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">⏳ Pendiente de Validación</span>
+                    <h3 class="text-base font-extrabold text-slate-900 mt-1">Apartado en Espera de Transferencia</h3>
+                </div>
+                <span id="pendingCodeBadge" class="font-mono font-extrabold text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-xl">MOVEXA-000000</span>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1.5">
+                <div class="flex justify-between"><span class="text-slate-400 font-bold uppercase">Ruta:</span><span id="pendingRoute" class="font-bold text-slate-900">—</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-bold uppercase">Fecha / Hora:</span><span id="pendingDateTime" class="font-bold text-slate-900">—</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-bold uppercase">Asientos:</span><span id="pendingSeats" class="font-extrabold text-blue-700 font-mono">—</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-bold uppercase">Total a Transferir:</span><span id="pendingTotal" class="font-extrabold text-emerald-600 font-mono">$200.00 MXN</span></div>
+            </div>
+
+            <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs space-y-1.5 text-blue-900">
+                <p class="font-extrabold text-[11px] uppercase tracking-wider text-blue-700">💳 Datos Bancarios MOVEXA</p>
+                <p><span class="font-bold">Banco:</span> BBVA Bancomer</p>
+                <p><span class="font-bold">CLABE:</span> <span class="font-mono font-bold">012 680 015 489 302 119</span></p>
+                <p><span class="font-bold">Titular:</span> MOVEXA Transporte Express</p>
+                <p><span class="font-bold">Tarjeta OXXO:</span> <span class="font-mono font-bold">4152 3138 9012 3456</span></p>
+                <p class="text-[11px] text-blue-800 pt-1">⚠️ Pon tu código <strong id="pendingConceptCode" class="font-mono">MOVEXA</strong> en el concepto de pago.</p>
+            </div>
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Tu boleto QR se generará y llegará automáticamente a tu WhatsApp en cuanto <strong>la base valide tu depósito</strong>.
+            </p>
+
+            <a id="sendReceiptLink" href="#" target="_blank" class="hidden w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2 text-center">
+                📲 Enviar Comprobante por WhatsApp a Base
+            </a>
+        </div>
+
+        <!-- Tarjeta 3B: Boleto Digital Completo (Capturable como PNG para WhatsApp y PDF) -->
         <div id="qrResult" class="hidden space-y-3">
             <div id="ticketCaptureArea" class="rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-b from-blue-700 to-blue-800 p-4 space-y-3">
                 <div class="flex items-center justify-between text-white px-1">
@@ -304,7 +351,7 @@
 
                         <div id="qrcode" class="bg-white p-2 rounded-xl border border-slate-200 mb-2"></div>
                         <p id="ticketCode" class="font-mono font-bold text-sm text-slate-900 tracking-wider"></p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Presenta este boleto al abordar</p>
+                        <p class="text-[11px] text-slate-500 mt-1 font-semibold">Llega 15 min antes · Paga en efectivo al abordar</p>
                     </div>
                 </div>
             </div>
@@ -326,18 +373,18 @@
 
         const SCHEDULES_BY_DIRECTION = {
             'Teziutlán->Puebla': [
-                { code: 'TEZ-PUE-0500', van: 'TOYOTA', label: '05:00 AM · Unidad 15 asientos' },
-                { code: 'TEZ-PUE-0800', van: 'NISSAN', label: '08:00 AM · Unidad 13 asientos' },
-                { code: 'TEZ-PUE-1100', van: 'TOYOTA', label: '11:00 AM · Unidad 15 asientos' },
-                { code: 'TEZ-PUE-2000', van: 'NISSAN', label: '08:00 PM · Unidad 13 asientos' }
+                { code: 'TEZ-PUE-0500', van: 'TOYOTA', hour: 5, min: 0, label: '05:00 AM · Unidad 15 asientos' },
+                { code: 'TEZ-PUE-0800', van: 'NISSAN', hour: 8, min: 0, label: '08:00 AM · Unidad 13 asientos' },
+                { code: 'TEZ-PUE-1100', van: 'TOYOTA', hour: 11, min: 0, label: '11:00 AM · Unidad 15 asientos' },
+                { code: 'TEZ-PUE-2000', van: 'NISSAN', hour: 20, min: 0, label: '08:00 PM · Unidad 13 asientos' }
             ],
             'Puebla->Teziutlán': [
-                { code: 'PUE-TEZ-0500', van: 'NISSAN', label: '05:00 AM · Unidad 13 asientos' },
-                { code: 'PUE-TEZ-0800', van: 'TOYOTA', label: '08:00 AM · Unidad 15 asientos' },
-                { code: 'PUE-TEZ-1100', van: 'NISSAN', label: '11:00 AM · Unidad 13 asientos' },
-                { code: 'PUE-TEZ-1400', van: 'TOYOTA', label: '02:00 PM · Unidad 15 asientos' },
-                { code: 'PUE-TEZ-1700', van: 'NISSAN', label: '05:00 PM · Unidad 13 asientos' },
-                { code: 'PUE-TEZ-2000', van: 'TOYOTA', label: '08:00 PM · Unidad 15 asientos' }
+                { code: 'PUE-TEZ-0500', van: 'NISSAN', hour: 5, min: 0, label: '05:00 AM · Unidad 13 asientos' },
+                { code: 'PUE-TEZ-0800', van: 'TOYOTA', hour: 8, min: 0, label: '08:00 AM · Unidad 15 asientos' },
+                { code: 'PUE-TEZ-1100', van: 'NISSAN', hour: 11, min: 0, label: '11:00 AM · Unidad 13 asientos' },
+                { code: 'PUE-TEZ-1400', van: 'TOYOTA', hour: 14, min: 0, label: '02:00 PM · Unidad 15 asientos' },
+                { code: 'PUE-TEZ-1700', van: 'NISSAN', hour: 17, min: 0, label: '05:00 PM · Unidad 13 asientos' },
+                { code: 'PUE-TEZ-2000', van: 'TOYOTA', hour: 20, min: 0, label: '08:00 PM · Unidad 15 asientos' }
             ]
         };
 
@@ -347,6 +394,8 @@
         let holdExpiresAt = null;
         let holdInterval = null;
         let lastTicketCode = '';
+        let selectedPaymentMethod = 'EFECTIVO';
+        let claraWhatsappGlobal = '';
 
         const driverBoxHtml = `
             <div class="seat-btn bg-amber-400 border-2 border-amber-500 text-slate-900 font-extrabold text-[9px] flex flex-col items-center justify-center shadow-sm">
@@ -360,6 +409,20 @@
             </div>
         `;
 
+        function getMexicoNow() {
+            const now = new Date();
+            const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(now);
+            const timeParts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'America/Mexico_City',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).formatToParts(now);
+            const h = Number(timeParts.find(p => p.type === 'hour')?.value || 0);
+            const m = Number(timeParts.find(p => p.type === 'minute')?.value || 0);
+            return { dateStr, minutes: h * 60 + m };
+        }
+
         function isWednesday(dateStr) {
             const [y, m, d] = dateStr.split('-').map(Number);
             return new Date(y, m - 1, d).getDay() === 3;
@@ -369,23 +432,69 @@
             const [y, m, d] = dateStr.split('-').map(Number);
             const dt = new Date(y, m - 1, d);
             if (dt.getDay() === 3) dt.setDate(dt.getDate() + 1);
-            return dt.toISOString().split('T')[0];
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+
+        function addDays(dateStr, days) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d + days);
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+
+        function getAvailableSchedulesForDate(orig, dest, dateStr) {
+            const list = SCHEDULES_BY_DIRECTION[`${orig}->${dest}`] || SCHEDULES_BY_DIRECTION['Teziutlán->Puebla'];
+            const mx = getMexicoNow();
+            if (dateStr !== mx.dateStr) return list;
+            return list.filter(s => (s.hour * 60 + s.min) > (mx.minutes + 10));
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
+            const cashBtn = document.getElementById('payCashBtn');
+            const transBtn = document.getElementById('payTransferBtn');
+            const confirmBtn = document.getElementById('btnConfirmBooking');
+
+            if (selectedPaymentMethod === 'EFECTIVO') {
+                cashBtn.className = 'p-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-left transition';
+                cashBtn.querySelector('div').className = 'text-xs font-extrabold text-blue-900';
+                cashBtn.querySelector('p').className = 'text-[10px] text-blue-700 font-medium mt-0.5 leading-snug';
+                transBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-left hover:bg-slate-100 transition';
+                transBtn.querySelector('div').className = 'text-xs font-extrabold text-slate-700';
+                transBtn.querySelector('p').className = 'text-[10px] text-slate-500 font-medium mt-0.5 leading-snug';
+                confirmBtn.innerText = 'Confirmar y Generar Boleto';
+            } else {
+                transBtn.className = 'p-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-left transition';
+                transBtn.querySelector('div').className = 'text-xs font-extrabold text-blue-900';
+                transBtn.querySelector('p').className = 'text-[10px] text-blue-700 font-medium mt-0.5 leading-snug';
+                cashBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-left hover:bg-slate-100 transition';
+                cashBtn.querySelector('div').className = 'text-xs font-extrabold text-slate-700';
+                cashBtn.querySelector('p').className = 'text-[10px] text-slate-500 font-medium mt-0.5 leading-snug';
+                confirmBtn.innerText = 'Apartar Lugares para Transferir';
+            }
         }
 
         function initDates() {
-            const todayMx = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
-            const validStart = getNextValidDate(todayMx);
+            const mx = getMexicoNow();
+            let validStart = getNextValidDate(mx.dateStr);
+            const orig = document.getElementById('originSelect').value;
+            const dest = document.getElementById('destSelect').value;
+
+            if (validStart === mx.dateStr && getAvailableSchedulesForDate(orig, dest, validStart).length === 0) {
+                validStart = getNextValidDate(addDays(mx.dateStr, 1));
+            }
+
             const dateInput = document.getElementById('dateSelect');
-            dateInput.min = todayMx;
+            dateInput.min = mx.dateStr;
             dateInput.value = validStart;
 
             const pillsContainer = document.getElementById('dayPills');
+            pillsContainer.innerHTML = '';
             const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
             const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
             let count = 0;
             let offset = 0;
-            const [sy, sm, sd] = todayMx.split('-').map(Number);
+            const [sy, sm, sd] = mx.dateStr.split('-').map(Number);
             while (count < 6) {
                 const dt = new Date(sy, sm - 1, sd + offset);
                 offset++;
@@ -418,7 +527,7 @@
             await releaseAllHolds();
             document.getElementById('dateSelect').value = iso;
             highlightSelectedDatePill();
-            loadOccupiedSeats();
+            updateSchedulesAndStops();
         }
 
         async function handleManualDateChange() {
@@ -430,7 +539,7 @@
             }
             await releaseAllHolds();
             highlightSelectedDatePill();
-            loadOccupiedSeats();
+            updateSchedulesAndStops();
         }
 
         function handleOriginChange() {
@@ -457,10 +566,21 @@
             await releaseAllHolds();
             const orig = document.getElementById('originSelect').value;
             const dest = document.getElementById('destSelect').value;
-            const list = SCHEDULES_BY_DIRECTION[`${orig}->${dest}`] || SCHEDULES_BY_DIRECTION['Teziutlán->Puebla'];
+            const fecha = document.getElementById('dateSelect').value;
+            const list = getAvailableSchedulesForDate(orig, dest, fecha);
 
             const schedSelect = document.getElementById('scheduleSelect');
-            schedSelect.innerHTML = list.map(s => `<option value="${s.code}" data-van="${s.van}">${s.label}</option>`).join('');
+            const confirmBtn = document.getElementById('btnConfirmBooking');
+
+            if (list.length === 0) {
+                schedSelect.innerHTML = `<option value="">Sin salidas restantes hoy — elige otro día</option>`;
+                confirmBtn.disabled = true;
+                confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                schedSelect.innerHTML = list.map(s => `<option value="${s.code}" data-van="${s.van}">${s.label}</option>`).join('');
+                confirmBtn.disabled = false;
+                confirmBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
 
             const stopSelect = document.getElementById('stopSelect');
             if (dest === 'Puebla') {
@@ -491,6 +611,7 @@
             selectedSeats = [];
             stopHoldTimer();
             updateSelectionSummary();
+            if (!schedCode) return;
             try {
                 await fetch(`${API_BASE}/api/liberar-temporal`, {
                     method: 'POST',
@@ -503,6 +624,14 @@
         async function loadOccupiedSeats(keepSelection = false) {
             const schedCode = document.getElementById('scheduleSelect').value;
             const fecha = document.getElementById('dateSelect').value;
+            if (!schedCode) {
+                occupiedSeats = [];
+                heldByOthers = [];
+                selectedSeats = [];
+                document.getElementById('vanLayoutContainer').innerHTML = `<p class="text-xs text-slate-400 font-semibold py-6 text-center">No quedan salidas hoy.<br>Selecciona mañana u otra fecha.</p>`;
+                updateSelectionSummary();
+                return;
+            }
             try {
                 const resp = await fetch(`${API_BASE}/api/asientos?corrida=${encodeURIComponent(schedCode)}&fecha=${encodeURIComponent(fecha)}&sessionId=${encodeURIComponent(SESSION_ID)}`);
                 const data = await resp.json();
@@ -529,6 +658,7 @@
         function renderVehicleLayout() {
             const schedElem = document.getElementById('scheduleSelect');
             const selectedOpt = schedElem.options[schedElem.selectedIndex];
+            if (!selectedOpt || !selectedOpt.value) return;
             const vanType = selectedOpt.getAttribute('data-van');
 
             const container = document.getElementById('vanLayoutContainer');
@@ -646,6 +776,7 @@
         async function toggleSeat(num) {
             const schedCode = document.getElementById('scheduleSelect').value;
             const fecha = document.getElementById('dateSelect').value;
+            if (!schedCode) return;
 
             if (selectedSeats.includes(num)) {
                 selectedSeats = selectedSeats.filter(s => s !== num);
@@ -730,12 +861,15 @@
             const stopId = stopElem.value;
             const schedElem = document.getElementById('scheduleSelect');
             const schedCode = schedElem.value;
+            if (!schedCode) { alert('No hay horarios disponibles para la fecha elegida.'); return; }
             const schedText = schedElem.options[schedElem.selectedIndex].text;
 
-            const btnConfirm = document.querySelector('button[onclick="confirmBooking()"]');
+            const btnConfirm = document.getElementById('btnConfirmBooking');
             const originalText = btnConfirm.innerText;
             btnConfirm.disabled = true;
-            btnConfirm.innerText = 'Confirmando y generando boleto...';
+            btnConfirm.innerText = selectedPaymentMethod === 'TRANSFERENCIA'
+                ? 'Apartando lugares...'
+                : 'Confirmando y generando boleto...';
 
             try {
                 const resp = await fetch(`${API_BASE}/api/reservar`, {
@@ -748,7 +882,8 @@
                         fecha,
                         asientos: selectedSeats,
                         paradaId: stopId,
-                        sessionId: SESSION_ID
+                        sessionId: SESSION_ID,
+                        metodoPago: selectedPaymentMethod
                     })
                 });
                 const data = await resp.json();
@@ -762,7 +897,36 @@
                 stopHoldTimer();
                 lastTicketCode = data.codigo;
                 const seatsText = data.asientos.map(n => `#${n}`).join(', ');
+                const timeShort = schedText.split('·')[0].trim();
 
+                if (data.metodoPago === 'TRANSFERENCIA') {
+                    document.getElementById('qrResult').classList.add('hidden');
+                    const pendingCard = document.getElementById('transferPendingCard');
+                    pendingCard.classList.remove('hidden');
+
+                    document.getElementById('pendingCodeBadge').innerText = data.codigo;
+                    document.getElementById('pendingConceptCode').innerText = data.codigo;
+                    document.getElementById('pendingRoute').innerText = `${orig} ➔ ${dest}`;
+                    document.getElementById('pendingDateTime').innerText = `${fecha} · ${timeShort}`;
+                    document.getElementById('pendingSeats').innerText = seatsText;
+                    document.getElementById('pendingTotal').innerText = `$${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+
+                    const claraPhone = data.claraWhatsapp || claraWhatsappGlobal;
+                    const waLink = document.getElementById('sendReceiptLink');
+                    if (claraPhone) {
+                        const msg = `Hola, envío comprobante de transferencia MOVEXA:\n• Código: ${data.codigo}\n• Pasajero: ${name}\n• Ruta: ${orig} ➔ ${dest} (${fecha} ${timeShort})\n• Asientos: ${seatsText}\n• Total: $${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+                        waLink.href = `https://wa.me/${claraPhone}?text=${encodeURIComponent(msg)}`;
+                        waLink.classList.remove('hidden');
+                    } else {
+                        waLink.classList.add('hidden');
+                    }
+
+                    pendingCard.scrollIntoView({ behavior: 'smooth' });
+                    await loadOccupiedSeats(false);
+                    return;
+                }
+
+                document.getElementById('transferPendingCard').classList.add('hidden');
                 document.getElementById('ticketFromCode').innerText = orig === 'Puebla' ? 'PUE' : 'TEZ';
                 document.getElementById('ticketFromCity').innerText = orig;
                 document.getElementById('ticketToCode').innerText = dest === 'Puebla' ? 'PUE' : 'TEZ';
@@ -771,7 +935,7 @@
                 document.getElementById('ticketSeatBig').innerText = seatsText;
                 document.getElementById('ticketPassenger').innerText = name;
                 document.getElementById('ticketDate').innerText = fecha;
-                document.getElementById('ticketTime').innerText = schedText.split('·')[0].trim();
+                document.getElementById('ticketTime').innerText = timeShort;
                 document.getElementById('ticketStop').innerText = stopElem.options[stopElem.selectedIndex].text.split('(')[0].trim();
                 document.getElementById('ticketCount').innerText = data.asientos.length;
                 document.getElementById('ticketTotal').innerText = `$${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
@@ -783,7 +947,6 @@
                 document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
                 await loadOccupiedSeats(false);
 
-                // Capturar el diseño COMPLETO del boleto como imagen y enviarlo a WhatsApp
                 setTimeout(async () => {
                     try {
                         const canvas = await html2canvas(document.getElementById('ticketCaptureArea'), { scale: 2, useCORS: true });
@@ -795,7 +958,7 @@
                                 codigo: data.codigo,
                                 telefono: finalPhone,
                                 imageBase64,
-                                caption: `🎫 *¡Boleto Confirmado - MOVEXA!*\n\n• *Código:* ${data.codigo}\n• *Pasajero:* ${name}\n• *Ruta:* ${orig} ➔ ${dest}\n• *Fecha:* ${fecha} (${schedText.split('·')[0].trim()})\n• *Asientos:* ${seatsText}\n• *Total:* $${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`
+                                caption: `🎫 *¡Boleto Confirmado - MOVEXA!*\n\n• *Código:* ${data.codigo}\n• *Pasajero:* ${name}\n• *Ruta:* ${orig} ➔ ${dest}\n• *Fecha:* ${fecha} (${timeShort})\n• *Asientos:* ${seatsText}\n• *Pago:* Efectivo al abordar ($${Number(data.totalMXN).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN)\n\n⏰ Te recomendamos llegar 15 minutos antes de tu salida.`
                             })
                         });
                     } catch (_) {}
@@ -822,6 +985,14 @@
             pdf.save(`Boleto_MOVEXA_${lastTicketCode || 'QR'}.pdf`);
         }
 
+        async function loadPublicConfig() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/config-publico`);
+                const data = await resp.json();
+                if (data.ok && data.claraWhatsapp) claraWhatsappGlobal = data.claraWhatsapp;
+            } catch (_) {}
+        }
+
         if (userPhone) {
             const clean10 = userPhone.replace(/[^0-9]/g, '').slice(-10);
             document.getElementById('passengerPhone').value = clean10;
@@ -835,10 +1006,10 @@
             document.getElementById('destSelect').value = 'Puebla';
         }
 
+        loadPublicConfig();
         initDates();
         updateSchedulesAndStops();
 
-        // Actualizar mapa en tiempo real cada 5 segundos para ver bloqueos de otros usuarios
         setInterval(() => loadOccupiedSeats(true), 5000);
     </script>
 </body>

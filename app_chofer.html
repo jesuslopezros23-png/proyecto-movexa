@@ -20,7 +20,7 @@
             }
         }
     </script>
-        <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         .seat-btn { width: 46px; height: 46px; border-radius: 11px; position: relative; transition: all 0.15s ease; }
         .seat-arm-l { position: absolute; left: -3px; top: 8px; bottom: 8px; width: 4px; border-radius: 3px; }
@@ -30,7 +30,7 @@
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-10">
 
-    <!-- Pantalla de Bloqueo PIN para Choferes (Offline-friendly tras 1er acceso) -->
+    <!-- Pantalla de Bloqueo PIN para Choferes -->
     <div id="driverPinOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-800 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-blue-700/25">
@@ -48,7 +48,7 @@
         </div>
     </div>
 
-    <!-- Header Azul (Mismo diseño que Selector de Asientos) -->
+    <!-- Header Azul -->
     <div class="w-full bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white pt-5 pb-14 px-4 shadow-lg">
         <div class="max-w-md mx-auto flex justify-between items-center gap-2">
             <div class="flex items-center gap-2.5">
@@ -60,7 +60,7 @@
                 </div>
                 <div>
                     <h1 class="text-lg font-extrabold tracking-wider leading-none">MOVEXA <span class="text-sky-200 text-xs font-bold">CHOFER</span></h1>
-                    <p class="text-[11px] text-sky-100 mt-0.5">Abordaje y Control de Ruta</p>
+                    <p class="text-[11px] text-sky-100 mt-0.5">Abordaje, Venta Rápida y Control</p>
                 </div>
             </div>
 
@@ -78,9 +78,8 @@
 
     <div class="max-w-md mx-auto px-3.5 -mt-8 space-y-4">
 
-        <!-- Tarjeta 1: Unidad del Chofer, Día (sin miércoles) y Corrida Específica -->
+        <!-- Tarjeta 1: Unidad del Chofer, Día y Corrida Específica -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3.5">
-            <!-- Selector de Chofer / Unidad -->
             <div>
                 <div class="flex justify-between items-center mb-1.5">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tu Unidad Asignada</label>
@@ -98,7 +97,6 @@
                 </div>
             </div>
 
-            <!-- Selector de Día (Excluye Miércoles) -->
             <div>
                 <div class="flex justify-between items-center mb-1.5">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Día de Trabajo (Sin Miércoles)</label>
@@ -108,19 +106,23 @@
                 <input type="date" id="dateSelect" onchange="handleDateChange()" class="mt-1.5 w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500">
             </div>
 
-            <!-- Corrida Exclusiva de la Unidad Elegida -->
             <div>
                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horario y Ruta Exacta</label>
                 <select id="tripSelect" onchange="renderManifest()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
             </div>
         </div>
 
-        <!-- Tarjeta 2: Escáner QR con Confirmación Manual -->
-        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3 text-center">
-            <button id="toggleScannerBtn" onclick="toggleScanner()" class="w-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-extrabold py-3.5 rounded-2xl transition duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2m4-5h10"/></svg>
-                <span id="scanBtnText">Escanear Boleto QR</span>
-            </button>
+        <!-- Tarjeta 2: Escáner QR + Venta Rápida -->
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-2.5 text-center">
+            <div class="grid grid-cols-2 gap-2">
+                <button id="toggleScannerBtn" onclick="toggleScanner()" class="bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-extrabold py-3.5 px-2 rounded-2xl transition uppercase tracking-wider text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-blue-600/25">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2m4-5h10"/></svg>
+                    <span id="scanBtnText">Escanear QR</span>
+                </button>
+                <button type="button" onclick="openQuickSaleModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 px-2 rounded-2xl transition uppercase tracking-wider text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25">
+                    <span>➕ Venta Rápida</span>
+                </button>
+            </div>
 
             <div id="qrScannerContainer" class="hidden overflow-hidden rounded-2xl border-2 border-blue-500">
                 <div id="reader" class="w-full bg-black"></div>
@@ -137,30 +139,30 @@
 
             <div class="grid grid-cols-2 gap-3" id="stopsGrid">
                 <div class="bg-sky-50 border border-sky-200 p-3 rounded-2xl text-center">
-                    <p class="text-[10px] text-sky-700 font-bold uppercase tracking-wider">Parque Puebla</p>
-                    <p class="text-3xl font-extrabold text-blue-700 font-mono mt-0.5" id="countParquePuebla">0</p>
+                    <p class="text-[10px] text-sky-700 font-bold uppercase tracking-wider" id="stop1Label">Parque Puebla</p>
+                    <p class="text-3xl font-extrabold text-blue-700 font-mono mt-0.5" id="countStop1">0</p>
                     <p class="text-[10px] text-slate-500">Pasajeros</p>
                 </div>
                 <div class="bg-blue-50 border border-blue-200 p-3 rounded-2xl text-center">
-                    <p class="text-[10px] text-blue-700 font-bold uppercase tracking-wider">Plaza Dorada</p>
-                    <p class="text-3xl font-extrabold text-blue-900 font-mono mt-0.5" id="countPlazaDorada">0</p>
+                    <p class="text-[10px] text-blue-700 font-bold uppercase tracking-wider" id="stop2Label">Plaza Dorada</p>
+                    <p class="text-3xl font-extrabold text-blue-900 font-mono mt-0.5" id="countStop2">0</p>
                     <p class="text-[10px] text-slate-500">Pasajeros</p>
                 </div>
             </div>
         </div>
 
-        <!-- Tarjeta 3.5: Mapa de Asientos en Vivo de Esta Unidad y Corrida -->
+        <!-- Tarjeta 3.5: Mapa de Asientos en Vivo -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
             <div class="flex justify-between items-center">
                 <div>
                     <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Mapa en Vivo de la Unidad</h2>
-                    <p class="text-[10px] text-slate-400" id="driverMapSubtitle">Toca un asiento ocupado para confirmar</p>
+                    <p class="text-[10px] text-slate-400">Toca un verde para venta rápida o un ocupado para abordar</p>
                 </div>
                 <span class="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full" id="driverUnitBadge">Urvan #1 · 13 pax</span>
             </div>
 
             <div class="bg-slate-50 px-2 py-1.5 rounded-2xl border border-slate-200 flex justify-around text-[10px] font-bold">
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-lime-500"></span>Libre</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-lime-500"></span>Libre (+Vender)</span>
                 <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-400"></span>Reservado</span>
                 <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-600"></span>Abordado</span>
             </div>
@@ -177,7 +179,7 @@
             </div>
         </div>
 
-        <!-- Tarjeta 4: Manifiesto Exclusivo de Esta Fecha + Unidad + Horario -->
+        <!-- Tarjeta 4: Manifiesto y Reporte de Salida a Clara -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xl shadow-blue-900/10 space-y-3">
             <div class="flex justify-between items-center">
                 <div>
@@ -188,11 +190,15 @@
             </div>
 
             <div id="passengerList" class="space-y-2 text-xs font-medium max-h-72 overflow-y-auto pr-1"></div>
+
+            <button type="button" onclick="sendDepartureReport()" id="btnReportClara" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-3 rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center gap-2">
+                📋 Enviar Reporte de Salida a Clara
+            </button>
         </div>
 
     </div>
 
-    <!-- Modal Emergente de Confirmación ANTES de validar el abordaje -->
+    <!-- Modal Confirmación de Abordaje / Pago / No Llegó -->
     <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
         <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -225,18 +231,54 @@
                     <span class="font-bold text-slate-800" id="modalBajada">—</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400 font-bold uppercase">Estado Actual:</span>
-                    <span class="font-extrabold text-amber-600" id="modalEstado">PENDIENTE</span>
+                    <span class="text-slate-400 font-bold uppercase">Pago / Estado:</span>
+                    <span class="font-extrabold text-amber-600 text-right" id="modalEstado">PENDIENTE</span>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-2.5 pt-1">
-                <button type="button" onclick="confirmPassengerBoarding()" id="btnConfirmModal" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/25 transition">
-                    ✅ Confirmar Pago y Abordaje
-                </button>
-                <button type="button" onclick="closeConfirmModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs uppercase tracking-wider transition">
-                    Cancelar
-                </button>
+            <div class="grid grid-cols-1 gap-2 pt-1" id="modalActionButtons"></div>
+        </div>
+    </div>
+
+    <!-- Modal Venta Rápida al Momento (Chofer) -->
+    <div id="quickSaleModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Pasajero de Último Momento</p>
+                    <h3 class="text-lg font-extrabold text-slate-900">Venta Rápida Abordo</h3>
+                </div>
+                <button type="button" onclick="closeQuickSaleModal()" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-2 py-1">✕</button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Toca los asientos libres a vender:</label>
+                    <div id="quickSeatsGrid" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nombre (opcional)</label>
+                    <input type="text" id="quickName" placeholder="Pasajero Abordo" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Parada de Bajada</label>
+                    <select id="quickStopSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-emerald-500"></select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Forma de Pago</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="qsPayCash" onclick="setQuickPay('EFECTIVO')" class="py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 font-extrabold">💵 Efectivo</button>
+                        <button type="button" id="qsPayTransf" onclick="setQuickPay('TRANSFERENCIA')" class="py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold">📲 Transferencia</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="closeQuickSaleModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase">Cancelar</button>
+                <button type="button" onclick="submitQuickSale()" id="btnSubmitQuickSale" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase shadow-lg">Cobrar y Abordar</button>
             </div>
         </div>
     </div>
@@ -245,21 +287,20 @@
         const API_BASE = window.location.protocol.startsWith('http') ? '' : 'https://proyecto-movexa.onrender.com';
         const urlParams = new URLSearchParams(window.location.search);
 
-        // Horarios separados estrictamente por Unidad para que el chofer no se equivoque
         const UNIT_TRIPS = {
             1: [
-                { hora: '05:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 AM · Puebla ➔ Teziutlán' },
-                { hora: '08:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 AM · Teziutlán ➔ Puebla' },
-                { hora: '11:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '11:00 AM · Puebla ➔ Teziutlán' },
-                { hora: '17:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 PM · Puebla ➔ Teziutlán' },
-                { hora: '20:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 PM · Teziutlán ➔ Puebla' }
+                { code: 'PUE-TEZ-0500', hora: '05:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 AM · Puebla ➔ Teziutlán' },
+                { code: 'TEZ-PUE-0800', hora: '08:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 AM · Teziutlán ➔ Puebla' },
+                { code: 'PUE-TEZ-1100', hora: '11:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '11:00 AM · Puebla ➔ Teziutlán' },
+                { code: 'PUE-TEZ-1700', hora: '17:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '05:00 PM · Puebla ➔ Teziutlán' },
+                { code: 'TEZ-PUE-2000', hora: '20:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '08:00 PM · Teziutlán ➔ Puebla' }
             ],
             2: [
-                { hora: '05:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '05:00 AM · Teziutlán ➔ Puebla' },
-                { hora: '08:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 AM · Puebla ➔ Teziutlán' },
-                { hora: '11:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '11:00 AM · Teziutlán ➔ Puebla' },
-                { hora: '14:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '02:00 PM · Puebla ➔ Teziutlán' },
-                { hora: '20:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 PM · Puebla ➔ Teziutlán' }
+                { code: 'TEZ-PUE-0500', hora: '05:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '05:00 AM · Teziutlán ➔ Puebla' },
+                { code: 'PUE-TEZ-0800', hora: '08:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 AM · Puebla ➔ Teziutlán' },
+                { code: 'TEZ-PUE-1100', hora: '11:00:00', origen: 'Teziutlán', destino: 'Puebla', label: '11:00 AM · Teziutlán ➔ Puebla' },
+                { code: 'PUE-TEZ-1400', hora: '14:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '02:00 PM · Puebla ➔ Teziutlán' },
+                { code: 'PUE-TEZ-2000', hora: '20:00:00', origen: 'Puebla', destino: 'Teziutlán', label: '08:00 PM · Puebla ➔ Teziutlán' }
             ]
         };
 
@@ -268,6 +309,8 @@
         let html5QrCode = null;
         let isScanning = false;
         let pendingScanCode = null;
+        let quickSelectedSeats = [];
+        let quickPayMethod = 'EFECTIVO';
 
         function isWednesday(dateStr) {
             const [y, m, d] = dateStr.split('-').map(Number);
@@ -278,14 +321,13 @@
             const [y, m, d] = dateStr.split('-').map(Number);
             const dt = new Date(y, m - 1, d);
             if (dt.getDay() === 3) dt.setDate(dt.getDate() + 1);
-            return dt.toISOString().split('T')[0];
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         }
 
         function initDates() {
             const todayMx = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
             const validStart = getNextValidDate(todayMx);
-            const dateInput = document.getElementById('dateSelect');
-            dateInput.value = validStart;
+            document.getElementById('dateSelect').value = validStart;
 
             const pillsContainer = document.getElementById('dayPills');
             const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -351,9 +393,7 @@
 
             const tripSelect = document.getElementById('tripSelect');
             const trips = UNIT_TRIPS[unitNum] || UNIT_TRIPS[1];
-            tripSelect.innerHTML = trips.map((t, i) =>
-                `<option value="${i}">${t.label}</option>`
-            ).join('');
+            tripSelect.innerHTML = trips.map((t, i) => `<option value="${i}">${t.label}</option>`).join('');
 
             renderManifest();
         }
@@ -394,14 +434,16 @@
                 updateNetworkUI(false);
             }
 
-            // Aplicar confirmaciones offline pendientes encima de la lista
             const queue = getOfflineQueue();
-            queue.forEach(qCode => {
+            queue.forEach(item => {
+                const qCode = typeof item === 'string' ? item : item.codigo;
+                const qMethod = typeof item === 'string' ? 'EFECTIVO' : (item.metodoPago || 'EFECTIVO');
                 const base = qCode.split('-').slice(0, 2).join('-');
                 allDayReservations.forEach(r => {
                     if (r.codigo.startsWith(base)) {
                         r.abordaje = 'ABORDADO';
-                        r.pago = 'PAGADO';
+                        r.pago = qMethod === 'TRANSFERENCIA' ? 'PAGADO_TRANSFERENCIA' : 'PAGADO_EFECTIVO';
+                        r.metodoPago = qMethod;
                     }
                 });
             });
@@ -414,11 +456,19 @@
             return (UNIT_TRIPS[activeUnit] || UNIT_TRIPS[1])[idx];
         }
 
+        function getFilteredTripReservations() {
+            const trip = getSelectedTripObject();
+            return allDayReservations.filter(r =>
+                r.horaSalida === trip.hora &&
+                r.origen === trip.origen &&
+                r.destino === trip.destino
+            ).sort((a, b) => a.asientoNum - b.asientoNum);
+        }
+
         function renderDriverSeatMap(filtered) {
             const container = document.getElementById('driverMapContainer');
             if (!container) return;
-            const unitBadge = document.getElementById('driverUnitBadge');
-            unitBadge.innerText = activeUnit === 1 ? 'Urvan #1 · 13 pax' : 'Urvan #2 · 15 pax';
+            document.getElementById('driverUnitBadge').innerText = activeUnit === 1 ? 'Urvan #1 · 13 pax' : 'Urvan #2 · 15 pax';
 
             const bySeat = {};
             filtered.forEach(p => { bySeat[p.asientoNum] = p; });
@@ -431,7 +481,7 @@
             const seatHtml = (num) => {
                 const p = bySeat[num];
                 if (!p) {
-                    return `<div class="seat-btn bg-lime-500/20 border-2 border-lime-500 text-lime-800 font-bold text-xs flex items-center justify-center opacity-80"><span class="seat-arm-l bg-lime-500"></span><span class="seat-arm-r bg-lime-500"></span><span class="seat-back bg-lime-600"></span><span>#${num}</span></div>`;
+                    return `<button type="button" onclick="openQuickSaleModal(${num})" title="Venta rápida asiento #${num}" class="seat-btn bg-lime-500/20 hover:bg-lime-500/35 border-2 border-lime-500 text-lime-800 font-extrabold text-xs flex items-center justify-center"><span class="seat-arm-l bg-lime-500"></span><span class="seat-arm-r bg-lime-500"></span><span class="seat-back bg-lime-600"></span><span>#${num}</span></button>`;
                 }
                 if (p.abordaje === 'ABORDADO') {
                     return `<button type="button" onclick="openManualConfirm('${p.codigo}')" title="${p.pasajero} (Abordado)" class="seat-btn bg-emerald-600 border-2 border-emerald-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm"><span class="seat-arm-l bg-emerald-800"></span><span class="seat-arm-r bg-emerald-800"></span><span class="seat-back bg-emerald-900"></span><span>✓${num}</span></button>`;
@@ -461,15 +511,17 @@
         function renderManifest() {
             const trip = getSelectedTripObject();
             const capacity = activeUnit === 1 ? 13 : 15;
-
-            // Filtrado estricto: SOLO los de esta unidad, origen, destino y hora exacta
-            const filtered = allDayReservations.filter(r =>
-                r.horaSalida === trip.hora &&
-                r.origen === trip.origen &&
-                r.destino === trip.destino
-            ).sort((a, b) => a.asientoNum - b.asientoNum);
+            const filtered = getFilteredTripReservations();
 
             renderDriverSeatMap(filtered);
+
+            if (trip.destino === 'Teziutlán') {
+                document.getElementById('stop1Label').innerText = 'Terminal Teziutlán';
+                document.getElementById('stop2Label').innerText = 'Plaza Dorada';
+            } else {
+                document.getElementById('stop1Label').innerText = 'Parque Puebla';
+                document.getElementById('stop2Label').innerText = 'Plaza Dorada';
+            }
 
             const container = document.getElementById('passengerList');
             container.innerHTML = '';
@@ -481,26 +533,30 @@
                         <span class="text-[10px] text-blue-600 font-semibold not-italic">${trip.label}</span>
                     </div>
                 `;
-                document.getElementById('countParquePuebla').innerText = 0;
-                document.getElementById('countPlazaDorada').innerText = 0;
+                document.getElementById('countStop1').innerText = 0;
+                document.getElementById('countStop2').innerText = 0;
                 document.getElementById('passengerCountText').innerText = `0 / ${capacity}`;
                 return;
             }
 
-            let parqueCount = 0;
-            let doradaCount = 0;
+            let stop1Count = 0;
+            let stop2Count = 0;
             let abordados = 0;
 
             filtered.forEach(p => {
-                if ((p.bajada || '').includes('Parque')) parqueCount++;
-                if ((p.bajada || '').includes('Dorada')) doradaCount++;
+                if ((p.bajada || '').includes('Dorada')) stop2Count++;
+                else stop1Count++;
                 if (p.abordaje === 'ABORDADO') abordados++;
 
                 const isBoarded = p.abordaje === 'ABORDADO';
+                const payTag = p.pago === 'PAGADO_TRANSFERENCIA'
+                    ? '📲 Transf.'
+                    : (p.pago === 'PAGADO_EFECTIVO' || p.pago === 'PAGADO' ? '💵 Efectivo' : (p.pago === 'PENDIENTE_TRANSFERENCIA' ? '⏳ Transf.' : '💵 Por cobrar'));
+
                 const statusColor = isBoarded
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                     : 'bg-amber-50 border-amber-200 text-amber-700';
-                const badgeText = isBoarded ? '✅ Abordado' : '⏳ Pendiente';
+                const badgeText = isBoarded ? `✅ ${payTag}` : `⏳ ${payTag}`;
 
                 container.innerHTML += `
                     <div onclick="openManualConfirm('${p.codigo}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
@@ -516,9 +572,128 @@
                 `;
             });
 
-            document.getElementById('countParquePuebla').innerText = parqueCount;
-            document.getElementById('countPlazaDorada').innerText = doradaCount;
+            document.getElementById('countStop1').innerText = stop1Count;
+            document.getElementById('countStop2').innerText = stop2Count;
             document.getElementById('passengerCountText').innerText = `${abordados} / ${filtered.length} (${capacity} max)`;
+        }
+
+        function setQuickPay(method) {
+            quickPayMethod = method === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
+            const c = document.getElementById('qsPayCash');
+            const t = document.getElementById('qsPayTransf');
+            if (quickPayMethod === 'EFECTIVO') {
+                c.className = 'py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 font-extrabold';
+                t.className = 'py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold';
+            } else {
+                t.className = 'py-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold';
+                c.className = 'py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold';
+            }
+        }
+
+        function openQuickSaleModal(preselectedSeat = null) {
+            const trip = getSelectedTripObject();
+            const capacity = activeUnit === 1 ? 13 : 15;
+            const taken = new Set(getFilteredTripReservations().map(r => r.asientoNum));
+            const freeSeats = [];
+            for (let s = 1; s <= capacity; s++) {
+                if (!taken.has(s)) freeSeats.push(s);
+            }
+            if (freeSeats.length === 0) {
+                alert('Esta camioneta ya está llena (0 asientos libres).');
+                return;
+            }
+
+            quickSelectedSeats = (preselectedSeat && freeSeats.includes(preselectedSeat))
+                ? [preselectedSeat]
+                : [freeSeats[0]];
+
+            renderQuickSeatPills(freeSeats);
+
+            const stopSel = document.getElementById('quickStopSelect');
+            if (trip.destino === 'Teziutlán') {
+                stopSel.innerHTML = `<option value="1">Terminal Teziutlán (Centro)</option><option value="2">Plaza Dorada / Salida Puebla</option>`;
+            } else {
+                stopSel.innerHTML = `<option value="1">Parque Puebla</option><option value="2">Plaza Dorada</option>`;
+            }
+            document.getElementById('quickName').value = '';
+            setQuickPay('EFECTIVO');
+            document.getElementById('quickSaleModal').classList.remove('hidden');
+        }
+
+        function renderQuickSeatPills(freeSeats) {
+            const grid = document.getElementById('quickSeatsGrid');
+            grid.innerHTML = freeSeats.map(num => {
+                const active = quickSelectedSeats.includes(num);
+                const cls = active
+                    ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-mono font-extrabold border-2 border-emerald-700'
+                    : 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-mono font-bold border border-slate-200';
+                return `<button type="button" onclick="toggleQuickSeat(${num})" class="${cls}">#${num}</button>`;
+            }).join('');
+        }
+
+        function toggleQuickSeat(num) {
+            if (quickSelectedSeats.includes(num)) {
+                quickSelectedSeats = quickSelectedSeats.filter(s => s !== num);
+            } else {
+                quickSelectedSeats.push(num);
+                quickSelectedSeats.sort((a, b) => a - b);
+            }
+            const capacity = activeUnit === 1 ? 13 : 15;
+            const taken = new Set(getFilteredTripReservations().map(r => r.asientoNum));
+            const freeSeats = [];
+            for (let s = 1; s <= capacity; s++) {
+                if (!taken.has(s)) freeSeats.push(s);
+            }
+            renderQuickSeatPills(freeSeats);
+        }
+
+        function closeQuickSaleModal() {
+            document.getElementById('quickSaleModal').classList.add('hidden');
+        }
+
+        async function submitQuickSale() {
+            if (quickSelectedSeats.length === 0) {
+                alert('Selecciona al menos un asiento libre.');
+                return;
+            }
+            const trip = getSelectedTripObject();
+            const fecha = document.getElementById('dateSelect').value;
+            const nombre = document.getElementById('quickName').value.trim() || 'Pasajero Abordo';
+            const paradaId = document.getElementById('quickStopSelect').value;
+            const btn = document.getElementById('btnSubmitQuickSale');
+            btn.disabled = true;
+            btn.innerText = 'Guardando...';
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/venta-rapida`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        corrida: trip.code,
+                        fecha,
+                        asientos: quickSelectedSeats,
+                        nombre,
+                        paradaId,
+                        metodoPago: quickPayMethod
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    alert(data.error || 'No se pudo registrar la venta rápida.');
+                    return;
+                }
+                closeQuickSaleModal();
+                await loadPassengers();
+                const resDiv = document.getElementById('scanResult');
+                resDiv.classList.remove('hidden');
+                resDiv.className = 'p-3.5 rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-900 space-y-1';
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-emerald-700">✅ Venta Rápida Registrada (${quickPayMethod === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'})</p><p class="text-xs font-mono">Asientos: ${data.asientos.map(s => '#' + s).join(', ')} · $${data.totalMXN} MXN</p>`;
+            } catch (e) {
+                alert('Error de conexión al registrar la venta rápida.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Cobrar y Abordar';
+            }
         }
 
         function toggleScanner() {
@@ -527,7 +702,7 @@
 
             if (!isScanning) {
                 container.classList.remove('hidden');
-                btnText.innerText = "Detener Escáner";
+                btnText.innerText = "Detener";
                 html5QrCode = new Html5Qrcode("reader", {
                     experimentalFeatures: { useBarCodeDetectorIfSupported: true }
                 });
@@ -548,9 +723,9 @@
                     onScanSuccess,
                     () => {}
                 ).catch(() => {
-                    alert('No se pudo abrir la cámara. Puedes tocar directamente el nombre del pasajero en la lista para confirmar su abordaje.');
+                    alert('No se pudo abrir la cámara. Puedes tocar directamente el asiento o pasajero en la lista.');
                     container.classList.add('hidden');
-                    btnText.innerText = "Escanear Boleto QR";
+                    btnText.innerText = "Escanear QR";
                     isScanning = false;
                 });
                 isScanning = true;
@@ -563,7 +738,7 @@
             if (html5QrCode && isScanning) {
                 html5QrCode.stop().then(() => {
                     document.getElementById('qrScannerContainer').classList.add('hidden');
-                    document.getElementById('scanBtnText').innerText = "Escanear Boleto QR";
+                    document.getElementById('scanBtnText').innerText = "Escanear QR";
                     isScanning = false;
                 }).catch(() => {});
             }
@@ -583,7 +758,6 @@
             openConfirmModal(codigo);
         }
 
-        // Muestra ventana emergente ANTES de marcar como abordado/pagado
         function openConfirmModal(codigo) {
             const baseCode = codigo.split('-').slice(0, 2).join('-');
             const matches = allDayReservations.filter(r => r.codigo.startsWith(baseCode));
@@ -591,6 +765,7 @@
 
             pendingScanCode = baseCode;
             document.getElementById('modalCodigo').innerText = baseCode;
+            const btnBox = document.getElementById('modalActionButtons');
 
             if (matches.length === 0) {
                 document.getElementById('modalSeatBadge').innerText = '—';
@@ -600,6 +775,7 @@
                 document.getElementById('modalBajada').innerText = '—';
                 document.getElementById('modalEstado').innerText = 'NO REGISTRADO';
                 document.getElementById('modalMismatchWarn').classList.add('hidden');
+                btnBox.innerHTML = `<button type="button" onclick="closeConfirmModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs uppercase">Cerrar</button>`;
                 document.getElementById('confirmModal').classList.remove('hidden');
                 return;
             }
@@ -611,7 +787,12 @@
             document.getElementById('modalAsientos').innerText = `${seatsList} (${matches.length} lugar${matches.length > 1 ? 'es' : ''})`;
             document.getElementById('modalCorrida').innerText = first.corrida;
             document.getElementById('modalBajada').innerText = first.bajada;
-            document.getElementById('modalEstado').innerText = first.abordaje === 'ABORDADO' ? 'YA ABORDADO' : 'PENDIENTE DE PAGO / ABORDAJE';
+
+            const isTransfPaid = first.pago === 'PAGADO_TRANSFERENCIA';
+            const estadoTxt = first.abordaje === 'ABORDADO'
+                ? `ABORDADO (${isTransfPaid ? 'Transferencia' : 'Efectivo'})`
+                : (isTransfPaid ? 'PAGADO POR TRANSFERENCIA (Falta abordar)' : 'PENDIENTE DE PAGO / ABORDAJE');
+            document.getElementById('modalEstado').innerText = estadoTxt;
 
             const sameTrip = (first.horaSalida === trip.hora && first.origen === trip.origen && first.destino === trip.destino);
             const warnBox = document.getElementById('modalMismatchWarn');
@@ -621,6 +802,19 @@
             } else {
                 warnBox.classList.add('hidden');
             }
+
+            let html = '';
+            if (first.abordaje !== 'ABORDADO') {
+                if (isTransfPaid) {
+                    html += `<button type="button" onclick="confirmPassengerBoarding('TRANSFERENCIA')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-lg">✅ Confirmar Abordaje (Transferencia Ya Validada)</button>`;
+                } else {
+                    html += `<button type="button" onclick="confirmPassengerBoarding('EFECTIVO')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-lg">💵 Cobrar Efectivo y Abordar</button>`;
+                    html += `<button type="button" onclick="confirmPassengerBoarding('TRANSFERENCIA')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-md">📲 Pagó Transferencia y Abordar</button>`;
+                    html += `<button type="button" onclick="markNoShowAndFree()" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold py-2.5 rounded-2xl text-xs uppercase tracking-wider">🚫 No llegó / Liberar Asiento</button>`;
+                }
+            }
+            html += `<button type="button" onclick="closeConfirmModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs uppercase tracking-wider">Cerrar</button>`;
+            btnBox.innerHTML = html;
 
             document.getElementById('confirmModal').classList.remove('hidden');
         }
@@ -642,16 +836,16 @@
             else btn.classList.add('hidden');
         }
 
-        async function confirmPassengerBoarding() {
+        async function confirmPassengerBoarding(metodoPago = 'EFECTIVO') {
             if (!pendingScanCode) return;
             const codigo = pendingScanCode;
             const fecha = document.getElementById('dateSelect').value;
 
-            // Actualizar localmente al instante (funciona con o sin internet)
             allDayReservations.forEach(r => {
                 if (r.codigo.startsWith(codigo)) {
                     r.abordaje = 'ABORDADO';
-                    r.pago = 'PAGADO';
+                    r.pago = metodoPago === 'TRANSFERENCIA' ? 'PAGADO_TRANSFERENCIA' : 'PAGADO_EFECTIVO';
+                    r.metodoPago = metodoPago;
                 }
             });
             localStorage.setItem(`movexa_manifest_${fecha}`, JSON.stringify(allDayReservations));
@@ -664,15 +858,17 @@
                 const resp = await fetch(`${API_BASE}/api/abordar`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ codigo })
+                    body: JSON.stringify({ codigo, metodoPago })
                 });
                 if (!resp.ok) throw new Error('Error de red');
                 updateNetworkUI(true);
                 resDiv.className = "p-3.5 rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-900 space-y-1";
-                resDiv.innerHTML = `<p class="font-extrabold text-sm text-emerald-700">✅ Abordaje y Pago Confirmados</p><p class="text-xs font-mono">Boleto ${codigo} guardado en vivo.</p>`;
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-emerald-700">✅ Abordaje Confirmado (${metodoPago === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'})</p><p class="text-xs font-mono">Boleto ${codigo} guardado en vivo.</p>`;
             } catch (e) {
                 const queue = getOfflineQueue();
-                if (!queue.includes(codigo)) queue.push(codigo);
+                if (!queue.some(item => (typeof item === 'string' ? item : item.codigo) === codigo)) {
+                    queue.push({ codigo, metodoPago });
+                }
                 saveOfflineQueue(queue);
                 updateNetworkUI(false);
                 resDiv.className = "p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 space-y-1";
@@ -682,26 +878,96 @@
             closeConfirmModal();
         }
 
+        async function markNoShowAndFree() {
+            if (!pendingScanCode) return;
+            if (!confirm(`¿Seguro que el pasajero del boleto ${pendingScanCode} NO llegó y quieres liberar su(s) asiento(s)?`)) return;
+            const codigo = pendingScanCode;
+            try {
+                const resp = await fetch(`${API_BASE}/api/cancelar-reserva`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ codigo, motivo: 'NO_LLEGO' })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    alert(data.error || 'No se pudo liberar el asiento.');
+                    return;
+                }
+                closeConfirmModal();
+                await loadPassengers();
+                const resDiv = document.getElementById('scanResult');
+                resDiv.classList.remove('hidden');
+                resDiv.className = "p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 space-y-1";
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-amber-800">🪑 Asiento Liberado (No llegó)</p><p class="text-xs">El lugar quedó disponible nuevamente.</p>`;
+            } catch (e) {
+                alert('Se necesita conexión a internet para liberar el asiento en el servidor.');
+            }
+        }
+
         async function syncOfflineQueue(showAlert) {
             const queue = getOfflineQueue();
             if (queue.length === 0) return;
 
             const remaining = [];
-            for (const code of queue) {
+            for (const item of queue) {
+                const codigo = typeof item === 'string' ? item : item.codigo;
+                const metodoPago = typeof item === 'string' ? 'EFECTIVO' : (item.metodoPago || 'EFECTIVO');
                 try {
                     const r = await fetch(`${API_BASE}/api/abordar`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ codigo: code })
+                        body: JSON.stringify({ codigo, metodoPago })
                     });
-                    if (!r.ok) remaining.push(code);
+                    if (!r.ok) remaining.push(item);
                 } catch (_) {
-                    remaining.push(code);
+                    remaining.push(item);
                 }
             }
             saveOfflineQueue(remaining);
             if (showAlert && remaining.length === 0) {
                 alert('Todos los abordajes pendientes se sincronizaron correctamente.');
+            }
+        }
+
+        async function sendDepartureReport() {
+            const trip = getSelectedTripObject();
+            const fecha = document.getElementById('dateSelect').value;
+            const capacity = activeUnit === 1 ? 13 : 15;
+            const filtered = getFilteredTripReservations();
+            const boarded = filtered.filter(r => r.abordaje === 'ABORDADO');
+
+            const efectivo = boarded.filter(r => r.pago !== 'PAGADO_TRANSFERENCIA');
+            const transf = boarded.filter(r => r.pago === 'PAGADO_TRANSFERENCIA');
+            const totalEf = efectivo.length * 200;
+            const totalTr = transf.length * 200;
+            const totalAll = totalEf + totalTr;
+
+            const lines = boarded.map(r => `• #${r.asientoNum} ${r.pasajero} (${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf' : 'Efectivo'}) - ${r.bajada}`);
+            const resumenTexto = `🚐 *REPORTE DE SALIDA - MOVEXA*\n\n• *Unidad:* Urvan #${activeUnit}\n• *Corrida:* ${trip.label}\n• *Fecha:* ${fecha}\n• *Ocupación Abordada:* ${boarded.length} / ${capacity} asientos\n\n💰 *Resumen de Cobro:*\n• Efectivo: ${efectivo.length} pax ($${totalEf.toLocaleString('es-MX')} MXN)\n• Transferencia: ${transf.length} pax ($${totalTr.toLocaleString('es-MX')} MXN)\n• *TOTAL:* $${totalAll.toLocaleString('es-MX')} MXN\n\n📋 *Lista de Abordados:*\n${lines.length ? lines.join('\n') : '(Sin pasajeros abordados)'}`;
+
+            const btn = document.getElementById('btnReportClara');
+            btn.disabled = true;
+            btn.innerText = '⏳ Enviando reporte...';
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/reporte-salida`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ resumenTexto })
+                });
+                const data = await resp.json();
+                if (data.sentViaBot) {
+                    alert('✅ Reporte de salida enviado automáticamente al WhatsApp de Clara.');
+                } else if (data.claraWhatsapp) {
+                    window.open(`https://wa.me/${data.claraWhatsapp}?text=${encodeURIComponent(resumenTexto)}`, '_blank');
+                } else {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(resumenTexto)}`, '_blank');
+                }
+            } catch (e) {
+                window.open(`https://wa.me/?text=${encodeURIComponent(resumenTexto)}`, '_blank');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '📋 Enviar Reporte de Salida a Clara';
             }
         }
 
