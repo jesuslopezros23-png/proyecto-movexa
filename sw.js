@@ -1,4 +1,4 @@
-const CACHE_NAME = 'movexa-chofer-v1';
+const CACHE_NAME = 'movexa-chofer-v2';
 const APP_SHELL = [
   '/app_chofer.html',
   '/manifest.json',
@@ -27,14 +27,18 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then((resp) => {
-        if (resp && resp.ok && url.origin === self.location.origin) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return resp;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/app_chofer.html')))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((resp) => {
+          if (resp && resp.ok && url.origin === self.location.origin) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => cached || caches.match('/app_chofer.html'));
+
+      return cached || networkFetch;
+    })
   );
 });
