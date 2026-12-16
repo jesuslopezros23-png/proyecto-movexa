@@ -188,6 +188,7 @@ app.get('/api/asientos', async (req, res) => {
             .filter(r => r.estatus_abordaje !== 'CANCELADO' && r.estatus_abordaje !== 'NO_LLEGO')
             .map(r => r.numero_asiento);
 
+        // Asientos apartados temporalmente por OTROS usuarios
         const prefix = `${fecha}_${scheduleCode}_`;
         const retenidos = [];
         for (const [key, val] of seatHolds.entries()) {
@@ -204,6 +205,7 @@ app.get('/api/asientos', async (req, res) => {
     }
 });
 
+// Bloquear temporalmente un asiento mientras el usuario llena sus datos
 app.post('/api/apartar-temporal', (req, res) => {
     cleanExpiredHolds();
     const { corrida, fecha, asiento, sessionId } = req.body;
@@ -223,6 +225,7 @@ app.post('/api/apartar-temporal', (req, res) => {
     return res.json({ ok: true, expiresAt });
 });
 
+// Liberar un asiento temporal si el usuario lo desmarca o cambia de corrida
 app.post('/api/liberar-temporal', (req, res) => {
     const { corrida, fecha, asientos, sessionId } = req.body;
     const fechaViaje = fecha || getTodayMexico();
@@ -238,6 +241,7 @@ app.post('/api/liberar-temporal', (req, res) => {
     return res.json({ ok: true });
 });
 
+// Guardar 1 o varios asientos en Supabase (Efectivo o Transferencia)
 app.post('/api/reservar', async (req, res) => {
     try {
         cleanExpiredHolds();
@@ -253,6 +257,7 @@ app.post('/api/reservar', async (req, res) => {
         const formaPago = String(metodoPago || 'EFECTIVO').toUpperCase() === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
         const fechaViaje = fecha || getTodayMexico();
 
+        // Validar si el número tiene historial de plantones y pidió efectivo
         const telLimpio = formatMexicanPhone(telefono || '') || ('LOCAL-' + Math.floor(100000 + Math.random() * 900000));
         const faltasPrevias = noShowCounts.get(telLimpio) || 0;
         if (formaPago === 'EFECTIVO' && faltasPrevias >= 2) {
@@ -262,6 +267,7 @@ app.post('/api/reservar', async (req, res) => {
             });
         }
 
+        // Validar que ningún asiento esté retenido por otra sesión
         for (const num of seatList) {
             const key = `${fechaViaje}_${corrida}_${num}`;
             const hold = seatHolds.get(key);
@@ -299,8 +305,9 @@ app.post('/api/reservar', async (req, res) => {
         const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
         const stopName = resolveStopName(corridaInfo, paradaId);
         const realStopId = await resolveStopId(stopName);
-        const estatusPagoInicial = formaPago === 'TRANSFERENCIA' ? 'PENDIENTE_TRANSFERENCIA' : 'PENDIENTE';
+        const estatusPagoInicial = formaPago === 'TRANSFERENCIA' ? 'PENDIENTE_TRANSF' : 'PENDIENTE';
 
+        // Insertar todos los asientos seleccionados
         for (let i = 0; i < seatList.length; i++) {
             const num = seatList[i];
             const codigoFila = i === 0 ? codigoBase : `${codigoBase}-${num}`;
@@ -332,6 +339,7 @@ app.post('/api/reservar', async (req, res) => {
 
         const totalMXN = seatList.length * PRECIO_BOLETO;
 
+        // Si eligió transferencia, NO enviamos el QR aún; mandamos instrucciones por WhatsApp
         if (formaPago === 'TRANSFERENCIA') {
             if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID && !telLimpio.startsWith('LOCAL')) {
                 const seatsTxt = seatList.map(n => `#${n}`).join(', ');
@@ -371,6 +379,7 @@ app.post('/api/reservar', async (req, res) => {
     }
 });
 
+// Venta rápida desde App del Chofer (aborda y paga al instante)
 app.post('/api/venta-rapida', async (req, res) => {
     try {
         cleanExpiredHolds();
@@ -382,7 +391,7 @@ app.post('/api/venta-rapida', async (req, res) => {
 
         const fechaViaje = fecha || getTodayMexico();
         const formaPago = String(metodoPago || 'EFECTIVO').toUpperCase() === 'TRANSFERENCIA'
-            ? 'PAGADO_TRANSFERENCIA'
+            ? 'PAGADO_TRANSF'
             : 'PAGADO_EFECTIVO';
         const nombrePasajero = (nombre || '').trim() || 'Pasajero Abordo';
 
@@ -440,6 +449,7 @@ app.post('/api/venta-rapida', async (req, res) => {
     }
 });
 
+// Recibir la imagen estética del boleto completo y enviarla a WhatsApp
 app.post('/api/enviar-boleto-wa', async (req, res) => {
     try {
         const { codigo, telefono, imageBase64, caption } = req.body;
@@ -500,7 +510,8 @@ app.get('/api/reservaciones', async (req, res) => {
                 const ampm = hNum >= 12 ? 'PM' : 'AM';
                 const h12 = String(hNum % 12 || 12).padStart(2, '0');
                 const corridaLabel = `${h12}:${mm} ${ampm} (${c.origen || ''} ➔ ${c.destino || ''})`;
-                const rawPago = r.estatus_pago || 'PENDIENTE';
+                const dbPago = r.estatus_pago || 'PENDIENTE';
+                const rawPago = dbPago === 'PENDIENTE_TRANSF' ? 'PENDIENTE_TRANSFERENCIA' : (dbPago === 'PAGADO_TRANSF' ? 'PAGADO_TRANSFERENCIA' : dbPago);
                 const metodoPago = rawPago.includes('TRANSFERENCIA') ? 'TRANSFERENCIA'
                     : rawPago.includes('EFECTIVO') ? 'EFECTIVO' : 'PENDIENTE';
                 const telClean = formatMexicanPhone(r.pasajeros?.telefono || '');
@@ -532,6 +543,7 @@ app.get('/api/reservaciones', async (req, res) => {
     }
 });
 
+// Marcar abordaje de todos los asientos ligados al código del boleto (eligiendo Efectivo o Transferencia)
 app.post('/api/abordar', async (req, res) => {
     try {
         const { codigo, metodoPago } = req.body;
@@ -547,10 +559,10 @@ app.post('/api/abordar', async (req, res) => {
             return res.status(404).json({ ok: false, error: `No se encontró el boleto ${codigo}` });
         }
 
-        const alreadyPaidTransf = currentRows.some(r => r.estatus_pago === 'PAGADO_TRANSFERENCIA');
+        const alreadyPaidTransf = currentRows.some(r => r.estatus_pago === 'PAGADO_TRANSFERENCIA' || r.estatus_pago === 'PAGADO_TRANSF');
         const nextPago = alreadyPaidTransf
-            ? 'PAGADO_TRANSFERENCIA'
-            : (String(metodoPago || '').toUpperCase() === 'TRANSFERENCIA' ? 'PAGADO_TRANSFERENCIA' : 'PAGADO_EFECTIVO');
+            ? 'PAGADO_TRANSF'
+            : (String(metodoPago || '').toUpperCase() === 'TRANSFERENCIA' ? 'PAGADO_TRANSF' : 'PAGADO_EFECTIVO');
 
         const resp = await axios.patch(
             `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*`,
@@ -565,6 +577,7 @@ app.post('/api/abordar', async (req, res) => {
     }
 });
 
+// Aprobar transferencia desde panel de dueños / Clara y enviar QR por WhatsApp
 app.post('/api/aprobar-transferencia', async (req, res) => {
     try {
         const { codigo } = req.body;
@@ -582,7 +595,7 @@ app.post('/api/aprobar-transferencia', async (req, res) => {
 
         await axios.patch(
             `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*`,
-            { estatus_pago: 'PAGADO_TRANSFERENCIA' },
+            { estatus_pago: 'PAGADO_TRANSF' },
             { headers: supaHeaders() }
         );
 
@@ -609,6 +622,7 @@ app.post('/api/aprobar-transferencia', async (req, res) => {
     }
 });
 
+// Cancelar boleto o marcar No Llegó (libera el asiento inmediatamente en Supabase)
 app.post('/api/cancelar-reserva', async (req, res) => {
     try {
         const { codigo, motivo } = req.body;
@@ -643,9 +657,10 @@ app.post('/api/cancelar-reserva', async (req, res) => {
     }
 });
 
+// Mover reservación a otro horario o fecha (mismo código, reasigna asientos elegidos o automáticos)
 app.post('/api/mover-horario', async (req, res) => {
     try {
-        const { codigo, nuevaCorrida, nuevaFecha } = req.body;
+        const { codigo, nuevaCorrida, nuevaFecha, nuevosAsientos } = req.body;
         if (!codigo || !nuevaCorrida || !nuevaFecha) {
             return res.status(400).json({ ok: false, error: 'Faltan datos para mover la corrida.' });
         }
@@ -668,9 +683,11 @@ app.post('/api/mover-horario', async (req, res) => {
         const occupied = new Set((occResp.data || []).map(r => r.numero_asiento));
         const maxSeats = targetViaje.unidad_id === 1 ? 13 : 15;
 
+        const preferredSeats = Array.isArray(nuevosAsientos) ? nuevosAsientos.map(Number).filter(n => n >= 1 && n <= maxSeats) : [];
         const newSeats = [];
-        for (const r of rows) {
-            let assigned = r.numero_asiento;
+        for (let idx = 0; idx < rows.length; idx++) {
+            const r = rows[idx];
+            let assigned = preferredSeats[idx] || r.numero_asiento;
             if (occupied.has(assigned) || assigned > maxSeats) {
                 assigned = null;
                 for (let s = 1; s <= maxSeats; s++) {
@@ -712,6 +729,7 @@ app.post('/api/mover-horario', async (req, res) => {
     }
 });
 
+// Enviar reporte de salida de la corrida al WhatsApp de Clara
 app.post('/api/reporte-salida', async (req, res) => {
     try {
         const { resumenTexto } = req.body;
@@ -971,6 +989,7 @@ async function sendMainMenu(to) {
     }
 }
 
+// Recordatorio único automático 30 minutos antes de cada salida
 const sentReminders = new Set();
 
 async function sendReminderTemplate(to, templateName, params) {
@@ -1020,6 +1039,7 @@ async function checkAndSendTripReminders() {
             tripTime.setHours(hh, mm, 0, 0);
 
             const diffMin = (tripTime.getTime() - nowMx.getTime()) / 60000;
+            // Se dispara una sola vez exactamente ~30 minutos antes de la salida
             if (diffMin >= 29 && diffMin <= 31) {
                 const resResp = await axios.get(
                     `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${v.id}&estatus_abordaje=eq.NO_ABORDADO&select=codigo_reserva,numero_asiento,fecha_creacion,estatus_pago,pasajeros(nombre,whatsapp_id,telefono)`,

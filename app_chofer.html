@@ -240,21 +240,36 @@
         </div>
     </div>
 
-    <!-- Modal Venta Rápida al Momento (Chofer) -->
-    <div id="quickSaleModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+    <!-- Modal Venta Rápida al Momento (Con Mapa de la Camioneta) -->
+    <div id="quickSaleModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3.5 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div>
                     <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Pasajero de Último Momento</p>
-                    <h3 class="text-lg font-extrabold text-slate-900">Venta Rápida Abordo</h3>
+                    <h3 class="text-base font-extrabold text-slate-900">Venta Rápida Abordo</h3>
                 </div>
-                <button type="button" onclick="closeQuickSaleModal()" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-2 py-1">✕</button>
+                <div class="flex items-center gap-2">
+                    <span id="quickSelectedBadge" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full">0 sel.</span>
+                    <button type="button" onclick="closeQuickSaleModal()" class="text-slate-400 hover:text-slate-700 font-bold text-base px-1.5 py-0.5">✕</button>
+                </div>
             </div>
 
             <div class="space-y-3 text-xs">
                 <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Toca los asientos libres a vender:</label>
-                    <div id="quickSeatsGrid" class="flex flex-wrap gap-1.5"></div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Toca los asientos libres en el mapa:</label>
+                        <span class="text-[10px] font-bold text-slate-500">🟢 Libre · 🔵 Tuyo</span>
+                    </div>
+                    <div class="relative mx-auto max-w-[248px]">
+                        <div class="relative bg-slate-50 p-3 pt-2 rounded-t-[2rem] rounded-b-[1.25rem] border-2 border-slate-500 shadow-inner flex flex-col items-center space-y-1.5">
+                            <div class="w-full bg-white rounded-t-[1.25rem] rounded-b-lg py-1 px-3 border border-slate-200 flex justify-between items-center">
+                                <div class="w-4 h-1 rounded-full bg-amber-300"></div>
+                                <span class="text-[7px] font-extrabold text-slate-400 tracking-[0.2em] uppercase">Frente</span>
+                                <div class="w-4 h-1 rounded-full bg-amber-300"></div>
+                            </div>
+                            <div id="quickMapContainer" class="w-full flex flex-col items-center space-y-1.5"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div>
@@ -465,6 +480,30 @@
             ).sort((a, b) => a.asientoNum - b.asientoNum);
         }
 
+        function renderVanGridHTML(unitNum, seatHtmlFn) {
+            const driverBox = `<div class="w-[46px] h-[46px] rounded-xl bg-slate-100 border border-slate-300 flex flex-col items-center justify-center text-[8px] font-bold text-slate-500"><span>🛞</span><span>Chofer</span></div>`;
+            const emptySlot = `<div class="w-[46px] h-[46px]"></div>`;
+            const aisleSlot = `<div class="w-[46px] h-[46px] flex items-center justify-center text-[7px] font-bold uppercase text-slate-300">Pasillo</div>`;
+            const doorSlot = `<div class="w-[46px] h-[46px] rounded-xl bg-sky-50 border border-dashed border-sky-300 text-sky-600 text-[8px] font-extrabold uppercase flex flex-col items-center justify-center"><span>🚪</span><span>Puerta</span></div>`;
+
+            if (unitNum === 1) {
+                return `
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${emptySlot}${seatHtmlFn(1)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtmlFn(2)}${seatHtmlFn(3)}${aisleSlot}${doorSlot}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtmlFn(4)}${seatHtmlFn(5)}${aisleSlot}${seatHtmlFn(6)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtmlFn(7)}${seatHtmlFn(8)}${aisleSlot}${seatHtmlFn(9)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtmlFn(10)}${seatHtmlFn(11)}${seatHtmlFn(12)}${seatHtmlFn(13)}</div>
+                `;
+            }
+            return `
+                <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${seatHtmlFn(2)}${seatHtmlFn(1)}</div>
+                <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtmlFn(3)}${seatHtmlFn(4)}${seatHtmlFn(5)}${doorSlot}</div>
+                <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtmlFn(6)}${seatHtmlFn(7)}${aisleSlot}${seatHtmlFn(8)}</div>
+                <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtmlFn(9)}${seatHtmlFn(10)}${aisleSlot}${seatHtmlFn(11)}</div>
+                <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtmlFn(12)}${seatHtmlFn(13)}${seatHtmlFn(14)}${seatHtmlFn(15)}</div>
+            `;
+        }
+
         function renderDriverSeatMap(filtered) {
             const container = document.getElementById('driverMapContainer');
             if (!container) return;
@@ -472,11 +511,6 @@
 
             const bySeat = {};
             filtered.forEach(p => { bySeat[p.asientoNum] = p; });
-
-            const driverBox = `<div class="w-[46px] h-[46px] rounded-xl bg-slate-100 border border-slate-300 flex flex-col items-center justify-center text-[8px] font-bold text-slate-500"><span>🛞</span><span>Chofer</span></div>`;
-            const emptySlot = `<div class="w-[46px] h-[46px]"></div>`;
-            const aisleSlot = `<div class="w-[46px] h-[46px] flex items-center justify-center text-[7px] font-bold uppercase text-slate-300">Pasillo</div>`;
-            const doorSlot = `<div class="w-[46px] h-[46px] rounded-xl bg-sky-50 border border-dashed border-sky-300 text-sky-600 text-[8px] font-extrabold uppercase flex flex-col items-center justify-center"><span>🚪</span><span>Puerta</span></div>`;
 
             const seatHtml = (num) => {
                 const p = bySeat[num];
@@ -489,23 +523,7 @@
                 return `<button type="button" onclick="openManualConfirm('${p.codigo}')" title="${p.pasajero} (Pendiente)" class="seat-btn bg-amber-400 border-2 border-amber-500 text-slate-900 font-extrabold text-xs flex items-center justify-center shadow-sm animate-pulse"><span class="seat-arm-l bg-amber-600"></span><span class="seat-arm-r bg-amber-600"></span><span class="seat-back bg-amber-700"></span><span>#${num}</span></button>`;
             };
 
-            if (activeUnit === 1) {
-                container.innerHTML = `
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${emptySlot}${seatHtml(1)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtml(2)}${seatHtml(3)}${aisleSlot}${doorSlot}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(4)}${seatHtml(5)}${aisleSlot}${seatHtml(6)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(7)}${seatHtml(8)}${aisleSlot}${seatHtml(9)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtml(10)}${seatHtml(11)}${seatHtml(12)}${seatHtml(13)}</div>
-                `;
-            } else {
-                container.innerHTML = `
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pb-2 border-b-2 border-slate-200">${driverBox}${emptySlot}${seatHtml(2)}${seatHtml(1)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1">${seatHtml(3)}${seatHtml(4)}${seatHtml(5)}${doorSlot}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(6)}${seatHtml(7)}${aisleSlot}${seatHtml(8)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center">${seatHtml(9)}${seatHtml(10)}${aisleSlot}${seatHtml(11)}</div>
-                    <div class="w-full grid grid-cols-4 gap-1.5 justify-items-center pt-1.5 border-t border-slate-200">${seatHtml(12)}${seatHtml(13)}${seatHtml(14)}${seatHtml(15)}</div>
-                `;
-            }
+            container.innerHTML = renderVanGridHTML(activeUnit, seatHtml);
         }
 
         function renderManifest() {
@@ -577,6 +595,7 @@
             document.getElementById('passengerCountText').innerText = `${abordados} / ${filtered.length} (${capacity} max)`;
         }
 
+        // ==================== VENTA RÁPIDA CON MAPA DE CAMIONETA ====================
         function setQuickPay(method) {
             quickPayMethod = method === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
             const c = document.getElementById('qsPayCash');
@@ -607,7 +626,7 @@
                 ? [preselectedSeat]
                 : [freeSeats[0]];
 
-            renderQuickSeatPills(freeSeats);
+            renderQuickMap();
 
             const stopSel = document.getElementById('quickStopSelect');
             if (trip.destino === 'Teziutlán') {
@@ -620,15 +639,27 @@
             document.getElementById('quickSaleModal').classList.remove('hidden');
         }
 
-        function renderQuickSeatPills(freeSeats) {
-            const grid = document.getElementById('quickSeatsGrid');
-            grid.innerHTML = freeSeats.map(num => {
-                const active = quickSelectedSeats.includes(num);
-                const cls = active
-                    ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-mono font-extrabold border-2 border-emerald-700'
-                    : 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-mono font-bold border border-slate-200';
-                return `<button type="button" onclick="toggleQuickSeat(${num})" class="${cls}">#${num}</button>`;
-            }).join('');
+        function renderQuickMap() {
+            const container = document.getElementById('quickMapContainer');
+            const bySeat = {};
+            getFilteredTripReservations().forEach(p => { bySeat[p.asientoNum] = p; });
+
+            const seatHtml = (num) => {
+                const p = bySeat[num];
+                if (p) {
+                    return `<button type="button" disabled title="${p.pasajero} (Ocupado)" class="seat-btn bg-slate-200 border-2 border-slate-300 text-slate-400 font-bold text-xs cursor-not-allowed flex items-center justify-center"><span class="seat-arm-l bg-slate-300"></span><span class="seat-arm-r bg-slate-300"></span><span class="seat-back bg-slate-300"></span><span>#${num}</span></button>`;
+                }
+                if (quickSelectedSeats.includes(num)) {
+                    return `<button type="button" onclick="toggleQuickSeat(${num})" class="seat-btn bg-cyan-400 border-2 border-cyan-600 text-slate-900 font-extrabold text-xs ring-2 ring-cyan-400/50 scale-105 flex items-center justify-center shadow-sm"><span class="seat-arm-l bg-cyan-700"></span><span class="seat-arm-r bg-cyan-700"></span><span class="seat-back bg-cyan-800"></span><span>#${num}</span></button>`;
+                }
+                return `<button type="button" onclick="toggleQuickSeat(${num})" class="seat-btn bg-lime-500 hover:bg-lime-400 border-2 border-lime-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm"><span class="seat-arm-l bg-lime-700"></span><span class="seat-arm-r bg-lime-700"></span><span class="seat-back bg-lime-800"></span><span>#${num}</span></button>`;
+            };
+
+            container.innerHTML = renderVanGridHTML(activeUnit, seatHtml);
+            const badge = document.getElementById('quickSelectedBadge');
+            badge.innerText = quickSelectedSeats.length > 0
+                ? quickSelectedSeats.map(s => '#' + s).join(', ')
+                : '0 sel.';
         }
 
         function toggleQuickSeat(num) {
@@ -638,13 +669,7 @@
                 quickSelectedSeats.push(num);
                 quickSelectedSeats.sort((a, b) => a - b);
             }
-            const capacity = activeUnit === 1 ? 13 : 15;
-            const taken = new Set(getFilteredTripReservations().map(r => r.asientoNum));
-            const freeSeats = [];
-            for (let s = 1; s <= capacity; s++) {
-                if (!taken.has(s)) freeSeats.push(s);
-            }
-            renderQuickSeatPills(freeSeats);
+            renderQuickMap();
         }
 
         function closeQuickSaleModal() {
@@ -653,7 +678,7 @@
 
         async function submitQuickSale() {
             if (quickSelectedSeats.length === 0) {
-                alert('Selecciona al menos un asiento libre.');
+                alert('Selecciona al menos un asiento libre en el mapa.');
                 return;
             }
             const trip = getSelectedTripObject();

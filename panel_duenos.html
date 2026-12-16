@@ -20,6 +20,12 @@
             }
         }
     </script>
+    <style>
+        .seat-mini { width: 38px; height: 38px; border-radius: 9px; position: relative; transition: all 0.15s ease; }
+        .seat-mini-arm-l { position: absolute; left: -2px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; }
+        .seat-mini-arm-r { position: absolute; right: -2px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; }
+        .seat-mini-back { position: absolute; bottom: -2px; left: 6px; right: 6px; height: 3px; border-radius: 2px; }
+    </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans antialiased pb-12">
 
@@ -61,39 +67,61 @@
         </div>
     </div>
 
-    <!-- Modal Mover de Horario / Fecha -->
-    <div id="moveModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-blue-200 space-y-4">
-            <div>
-                <span class="inline-block bg-blue-100 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Cambio de Corrida</span>
-                <h3 class="text-lg font-extrabold text-slate-900 mt-1">Mover Boleto <span id="moveModalCode" class="font-mono text-blue-700"></span></h3>
-                <p class="text-xs text-slate-500" id="moveModalPassenger">—</p>
+    <!-- Modal Mover de Horario / Fecha con Destino, Horario y Mapa en Vivo -->
+    <div id="moveModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-blue-200 space-y-3.5 my-auto max-h-[94vh] overflow-y-auto">
+            <div class="flex items-start justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                    <span class="inline-block bg-blue-100 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Cambio de Corrida</span>
+                    <h3 class="text-base font-extrabold text-slate-900 mt-1">Mover Boleto <span id="moveModalCode" class="font-mono text-blue-700"></span></h3>
+                    <p class="text-xs text-slate-500" id="moveModalPassenger">—</p>
+                </div>
+                <button type="button" onclick="closeMoveModal()" class="text-slate-400 hover:text-slate-700 font-bold text-base px-1.5 py-0.5">✕</button>
             </div>
-            <div class="space-y-3 text-xs">
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nueva Fecha</label>
-                    <input type="date" id="moveNewDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                    <input type="date" id="moveNewDate" onchange="refreshMoveLiveMap()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nuevo Horario</label>
-                    <select id="moveNewSchedule" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
-                        <optgroup label="Teziutlán ➔ Puebla">
-                            <option value="TEZ-PUE-0500">05:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-PUE-0800">08:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-PUE-1100">11:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="TEZ-PUE-2000">08:00 PM | Teziutlán ➔ Puebla</option>
-                        </optgroup>
-                        <optgroup label="Puebla ➔ Teziutlán">
-                            <option value="PUE-TEZ-0500">05:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-TEZ-0800">08:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-TEZ-1100">11:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-TEZ-1400">02:00 PM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-TEZ-1700">05:00 PM | Puebla ➔ Teziutlán</option>
-                            <option value="PUE-TEZ-2000">08:00 PM | Puebla ➔ Teziutlán</option>
-                        </optgroup>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Ruta / Destino</label>
+                    <select id="moveNewRoute" onchange="updateMoveScheduleOptions()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                        <option value="Teziutlán->Puebla">Teziutlán ➔ Puebla</option>
+                        <option value="Puebla->Teziutlán">Puebla ➔ Teziutlán</option>
                     </select>
                 </div>
             </div>
+
+            <div class="text-xs">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horario Disponible</label>
+                <select id="moveNewSchedule" onchange="refreshMoveLiveMap()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            </div>
+
+            <!-- Mapa en Vivo de Disponibilidad -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+                <div class="flex justify-between items-center text-[10px]">
+                    <span class="font-extrabold text-slate-700 uppercase tracking-wider" id="moveMapTitle">Mapa en Vivo · Unidad</span>
+                    <span class="font-mono font-bold text-blue-700" id="moveMapFreeCount">Cargando...</span>
+                </div>
+                <div class="flex justify-around text-[10px] font-bold text-slate-500">
+                    <span>🟢 Libre</span>
+                    <span>🔵 Ocupado</span>
+                    <span>🟡 Elegido</span>
+                </div>
+                <div class="relative mx-auto max-w-[215px]">
+                    <div class="bg-white p-2.5 pt-2 rounded-t-[1.75rem] rounded-b-[1.15rem] border-2 border-slate-500 flex flex-col items-center space-y-1.5">
+                        <div class="w-full bg-slate-100 rounded-t-[1.1rem] rounded-b-md py-0.5 px-2 border border-slate-200 flex justify-between items-center">
+                            <div class="w-3.5 h-1 rounded-full bg-amber-300"></div>
+                            <span class="text-[7px] font-extrabold text-slate-400 tracking-[0.2em] uppercase">Frente</span>
+                            <div class="w-3.5 h-1 rounded-full bg-amber-300"></div>
+                        </div>
+                        <div id="moveLiveMapContainer" class="w-full flex flex-col items-center space-y-1.5"></div>
+                    </div>
+                </div>
+                <p class="text-[10px] text-center text-slate-500" id="moveSeatHint">Toca los asientos verdes si quieres elegir lugar exacto (opcional).</p>
+            </div>
+
             <div class="grid grid-cols-2 gap-2 pt-1">
                 <button type="button" onclick="closeMoveModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">Cancelar</button>
                 <button type="button" onclick="confirmMoveSchedule()" id="btnConfirmMove" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition shadow-sm">Guardar Cambio</button>
@@ -179,8 +207,8 @@
             </div>
         </div>
 
-        <!-- Desglose Sencillo por Camioneta -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- BLOQUE URVAN #1: NISSAN (Resumen + Su Propio Manifiesto) -->
+        <div class="space-y-3">
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 flex justify-between items-center">
                 <div class="space-y-1">
                     <span class="text-xs font-extrabold text-blue-600 uppercase tracking-wider">🚐 Urvan #1 (Nissan · 13 pax)</span>
@@ -192,6 +220,44 @@
                 </div>
             </div>
 
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xl shadow-blue-900/5 space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Manifiesto Urvan #1 (Nissan)</h2>
+                        <p class="text-xs text-slate-500" id="manifestSubtitleU1">Mostrando viajes de Nissan</p>
+                    </div>
+                    <div class="w-full md:w-auto">
+                        <select id="scheduleFilterU1" onchange="renderUnitTable(1)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 w-full">
+                            <option value="ALL">Todas las Corridas de Nissan</option>
+                            <option value="05:00 AM (Puebla">05:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 AM (Teziutlán">08:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="11:00 AM (Puebla">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="05:00 PM (Puebla">05:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 PM (Teziutlán">08:00 PM | Teziutlán ➔ Puebla</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-bold">
+                                <th class="pb-3 px-2">Código</th>
+                                <th class="pb-3 px-2">Pasajero</th>
+                                <th class="pb-3 px-2">Corrida</th>
+                                <th class="pb-3 px-2">Asiento</th>
+                                <th class="pb-3 px-2">Pago</th>
+                                <th class="pb-3 px-2">Abordaje</th>
+                                <th class="pb-3 px-2 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="manifestTableBodyU1" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- BLOQUE URVAN #2: TOYOTA (Resumen + Su Propio Manifiesto) -->
+        <div class="space-y-3">
             <div class="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-xl shadow-blue-900/5 flex justify-between items-center">
                 <div class="space-y-1">
                     <span class="text-xs font-extrabold text-sky-600 uppercase tracking-wider">🚐 Urvan #2 (Toyota · 15 pax)</span>
@@ -202,52 +268,40 @@
                     <span class="block bg-sky-50 text-sky-700 text-xs font-bold font-mono px-3 py-1 rounded-xl border border-sky-200" id="u2Occupancy">0.0% Ocupación</span>
                 </div>
             </div>
-        </div>
 
-        <!-- Manifiesto de Reservaciones del Día Seleccionado -->
-        <div class="bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-xl shadow-blue-900/5 space-y-4">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-                <div>
-                    <h2 class="text-lg font-extrabold text-slate-900">Manifiesto de Reservaciones del Día</h2>
-                    <p class="text-xs text-slate-500" id="manifestSubtitle">Mostrando únicamente viajes de la fecha seleccionada</p>
-                </div>
-
-                <div class="w-full md:w-auto">
-                    <select id="scheduleFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 w-full">
-                        <option value="ALL">Todas las Corridas del Día</option>
-                        <optgroup label="Teziutlán ➔ Puebla">
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xl shadow-blue-900/5 space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Manifiesto Urvan #2 (Toyota)</h2>
+                        <p class="text-xs text-slate-500" id="manifestSubtitleU2">Mostrando viajes de Toyota</p>
+                    </div>
+                    <div class="w-full md:w-auto">
+                        <select id="scheduleFilterU2" onchange="renderUnitTable(2)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 w-full">
+                            <option value="ALL">Todas las Corridas de Toyota</option>
                             <option value="05:00 AM (Teziutlán">05:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="08:00 AM (Teziutlán">08:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="11:00 AM (Teziutlán">11:00 AM | Teziutlán ➔ Puebla</option>
-                            <option value="08:00 PM (Teziutlán">08:00 PM | Teziutlán ➔ Puebla</option>
-                        </optgroup>
-                        <optgroup label="Puebla ➔ Teziutlán">
-                            <option value="05:00 AM (Puebla">05:00 AM | Puebla ➔ Teziutlán</option>
                             <option value="08:00 AM (Puebla">08:00 AM | Puebla ➔ Teziutlán</option>
-                            <option value="11:00 AM (Puebla">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="11:00 AM (Teziutlán">11:00 AM | Teziutlán ➔ Puebla</option>
                             <option value="02:00 PM (Puebla">02:00 PM | Puebla ➔ Teziutlán</option>
-                            <option value="05:00 PM (Puebla">05:00 PM | Puebla ➔ Teziutlán</option>
                             <option value="08:00 PM (Puebla">08:00 PM | Puebla ➔ Teziutlán</option>
-                        </optgroup>
-                    </select>
+                        </select>
+                    </div>
                 </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead>
-                        <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-bold">
-                            <th class="pb-3 px-2">Código</th>
-                            <th class="pb-3 px-2">Pasajero</th>
-                            <th class="pb-3 px-2">Corrida</th>
-                            <th class="pb-3 px-2">Asiento</th>
-                            <th class="pb-3 px-2">Pago</th>
-                            <th class="pb-3 px-2">Abordaje</th>
-                            <th class="pb-3 px-2 text-right">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="manifestTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
-                </table>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-bold">
+                                <th class="pb-3 px-2">Código</th>
+                                <th class="pb-3 px-2">Pasajero</th>
+                                <th class="pb-3 px-2">Corrida</th>
+                                <th class="pb-3 px-2">Asiento</th>
+                                <th class="pb-3 px-2">Pago</th>
+                                <th class="pb-3 px-2">Abordaje</th>
+                                <th class="pb-3 px-2 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="manifestTableBodyU2" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -260,6 +314,26 @@
         let currentReservations = [];
         let precioBoleto = 200;
         let moveTargetCode = null;
+        let moveRequiredSeats = 1;
+        let moveChosenSeats = [];
+        let moveOccupiedSeats = [];
+
+        const MOVE_SCHEDULES = {
+            'Teziutlán->Puebla': [
+                { code: 'TEZ-PUE-0500', van: 'TOYOTA', label: '05:00 AM (Toyota · 15 pax)' },
+                { code: 'TEZ-PUE-0800', van: 'NISSAN', label: '08:00 AM (Nissan · 13 pax)' },
+                { code: 'TEZ-PUE-1100', van: 'TOYOTA', label: '11:00 AM (Toyota · 15 pax)' },
+                { code: 'TEZ-PUE-2000', van: 'NISSAN', label: '08:00 PM (Nissan · 13 pax)' }
+            ],
+            'Puebla->Teziutlán': [
+                { code: 'PUE-TEZ-0500', van: 'NISSAN', label: '05:00 AM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-0800', van: 'TOYOTA', label: '08:00 AM (Toyota · 15 pax)' },
+                { code: 'PUE-TEZ-1100', van: 'NISSAN', label: '11:00 AM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-1400', van: 'TOYOTA', label: '02:00 PM (Toyota · 15 pax)' },
+                { code: 'PUE-TEZ-1700', van: 'NISSAN', label: '05:00 PM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-2000', van: 'TOYOTA', label: '08:00 PM (Toyota · 15 pax)' }
+            ]
+        };
 
         const demoReservations = [
             { codigo: "MOVEXA-948201", pasajero: "Carlos Mendoza", corrida: "05:00 AM (Teziutlán ➔ Puebla)", asiento: "#1", bajada: "Plaza Dorada", pago: "PAGADO_EFECTIVO", abordaje: "ABORDADO", unidadId: 2 },
@@ -323,7 +397,8 @@
                     btn.className = 'day-pill shrink-0 px-3 py-1.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-center transition text-xs font-bold';
                 }
             });
-            document.getElementById('manifestSubtitle').innerText = `Mostrando únicamente viajes del día ${current}`;
+            document.getElementById('manifestSubtitleU1').innerText = `Viajes de Nissan (13 pax) · ${current}`;
+            document.getElementById('manifestSubtitleU2').innerText = `Viajes de Toyota (15 pax) · ${current}`;
         }
 
         function handleManualDateChange() {
@@ -351,7 +426,7 @@
             if (isDemoMode) {
                 currentReservations = [...demoReservations];
                 updateKPIs();
-                renderTable();
+                renderAllTables();
                 return;
             }
 
@@ -370,7 +445,7 @@
             }
 
             updateKPIs();
-            renderTable();
+            renderAllTables();
         }
 
         function isPaidRow(r) {
@@ -388,7 +463,6 @@
             const cobrado = paidList.length * precioBoleto;
             const pendiente = pendingList.length * precioBoleto;
             const comision = boardedList.length * COMISION_POR_BOLETO;
-
             const pendTransf = pendingList.filter(r => r.pago === 'PENDIENTE_TRANSFERENCIA').length;
 
             document.getElementById('kpiCobrado').innerText = formatMXN(cobrado);
@@ -405,31 +479,36 @@
             const u1Pend = u1All.length - u1Abord.length;
             document.getElementById('u1Revenue').innerText = formatMXN(u1Abord.length * precioBoleto);
             document.getElementById('u1Passengers').innerText = `${u1Abord.length} Abordados · ${u1Pend} Pendientes`;
-            document.getElementById('u1Occupancy').innerText = `${((u1All.length / 52) * 100).toFixed(1)}% Ocupación`;
+            document.getElementById('u1Occupancy').innerText = `${((u1All.length / 65) * 100).toFixed(1)}% Ocupación`;
 
             const u2All = currentReservations.filter(r => r.unidadId !== 1);
             const u2Abord = u2All.filter(r => r.abordaje === 'ABORDADO');
             const u2Pend = u2All.length - u2Abord.length;
             document.getElementById('u2Revenue').innerText = formatMXN(u2Abord.length * precioBoleto);
             document.getElementById('u2Passengers').innerText = `${u2Abord.length} Abordados · ${u2Pend} Pendientes`;
-            document.getElementById('u2Occupancy').innerText = `${((u2All.length / 90) * 100).toFixed(1)}% Ocupación`;
+            document.getElementById('u2Occupancy').innerText = `${((u2All.length / 75) * 100).toFixed(1)}% Ocupación`;
         }
 
-        function renderTable() {
-            const tbody = document.getElementById('manifestTableBody');
+        function renderAllTables() {
+            renderUnitTable(1);
+            renderUnitTable(2);
+        }
+
+        function renderUnitTable(unitNum) {
+            const tbody = document.getElementById(unitNum === 1 ? 'manifestTableBodyU1' : 'manifestTableBodyU2');
+            const filterVal = document.getElementById(unitNum === 1 ? 'scheduleFilterU1' : 'scheduleFilterU2').value;
             tbody.innerHTML = '';
 
-            const filterVal = document.getElementById('scheduleFilter').value;
+            const unitRows = currentReservations.filter(r => unitNum === 1 ? r.unidadId === 1 : r.unidadId !== 1);
             const filtered = filterVal === 'ALL'
-                ? currentReservations
-                : currentReservations.filter(r => r.corrida.includes(filterVal) || r.horaSalida === filterVal);
+                ? unitRows
+                : unitRows.filter(r => r.corrida.includes(filterVal) || r.horaSalida === filterVal);
 
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="7" class="text-center py-8 text-slate-400 italic">
-                            No hay reservaciones registradas para este día o corrida.<br>
-                            <span class="text-[11px] text-blue-600 font-semibold not-italic">Conforme reserven y aborden aparecerán aquí al instante.</span>
+                        <td colspan="7" class="text-center py-6 text-slate-400 italic">
+                            No hay reservaciones registradas para esta unidad en esta fecha/corrida.
                         </td>
                     </tr>
                 `;
@@ -476,6 +555,161 @@
             });
         }
 
+        // ==================== MODAL MOVER CON DESTINO + HORARIO + MAPA EN VIVO ====================
+        function openMoveModal(codigo, pasajero) {
+            if (isDemoMode) { alert('Desactiva el modo demo para mover boletos reales.'); return; }
+            moveTargetCode = codigo;
+            const matches = currentReservations.filter(r => r.codigo.startsWith(codigo));
+            moveRequiredSeats = Math.max(1, matches.length);
+            moveChosenSeats = [];
+
+            document.getElementById('moveModalCode').innerText = codigo;
+            document.getElementById('moveModalPassenger').innerText = `${pasajero} (${moveRequiredSeats} asiento${moveRequiredSeats > 1 ? 's' : ''})`;
+            document.getElementById('moveNewDate').value = document.getElementById('datePicker').value;
+
+            const first = matches[0];
+            if (first && first.origen === 'Puebla') {
+                document.getElementById('moveNewRoute').value = 'Puebla->Teziutlán';
+            } else {
+                document.getElementById('moveNewRoute').value = 'Teziutlán->Puebla';
+            }
+
+            document.getElementById('moveModal').classList.remove('hidden');
+            updateMoveScheduleOptions();
+        }
+
+        function updateMoveScheduleOptions() {
+            const route = document.getElementById('moveNewRoute').value;
+            const list = MOVE_SCHEDULES[route] || MOVE_SCHEDULES['Teziutlán->Puebla'];
+            const sel = document.getElementById('moveNewSchedule');
+            sel.innerHTML = list.map(s => `<option value="${s.code}" data-van="${s.van}">${s.label}</option>`).join('');
+            moveChosenSeats = [];
+            refreshMoveLiveMap();
+        }
+
+        async function refreshMoveLiveMap() {
+            const fecha = document.getElementById('moveNewDate').value;
+            const schedElem = document.getElementById('moveNewSchedule');
+            const corrida = schedElem.value;
+            const opt = schedElem.options[schedElem.selectedIndex];
+            const vanType = opt ? opt.getAttribute('data-van') : 'NISSAN';
+            const capacity = vanType === 'TOYOTA' ? 15 : 13;
+
+            moveChosenSeats = [];
+            document.getElementById('moveMapTitle').innerText = `Mapa en Vivo · ${vanType === 'TOYOTA' ? 'Toyota (15 pax)' : 'Nissan (13 pax)'}`;
+            document.getElementById('moveMapFreeCount').innerText = 'Consultando...';
+
+            if (!fecha || !corrida) return;
+            try {
+                const resp = await fetch(`${API_BASE}/api/asientos?corrida=${encodeURIComponent(corrida)}&fecha=${encodeURIComponent(fecha)}`);
+                const data = await resp.json();
+                moveOccupiedSeats = (data.ok && Array.isArray(data.ocupados)) ? data.ocupados : [];
+            } catch (_) {
+                moveOccupiedSeats = [];
+            }
+
+            const freeCount = capacity - moveOccupiedSeats.length;
+            document.getElementById('moveMapFreeCount').innerText = `${freeCount} libres de ${capacity}`;
+            renderMoveLiveMap(vanType);
+        }
+
+        function renderMoveLiveMap(vanType) {
+            const container = document.getElementById('moveLiveMapContainer');
+            const driverBox = `<div class="w-[38px] h-[38px] rounded-lg bg-slate-100 border border-slate-300 flex flex-col items-center justify-center text-[7px] font-bold text-slate-500"><span>🛞</span><span>Chofer</span></div>`;
+            const emptySlot = `<div class="w-[38px] h-[38px]"></div>`;
+            const aisleSlot = `<div class="w-[38px] h-[38px] flex items-center justify-center text-[6px] font-bold uppercase text-slate-300">Pasillo</div>`;
+            const doorSlot = `<div class="w-[38px] h-[38px] rounded-lg bg-sky-50 border border-dashed border-sky-300 text-sky-600 text-[7px] font-extrabold uppercase flex flex-col items-center justify-center"><span>🚪</span></div>`;
+
+            const seatBtn = (num) => {
+                if (moveOccupiedSeats.includes(num)) {
+                    return `<button type="button" disabled class="seat-mini bg-blue-600 border-2 border-blue-700 text-white font-bold text-[10px] cursor-not-allowed opacity-85 flex items-center justify-center"><span class="seat-mini-arm-l bg-blue-800"></span><span class="seat-mini-arm-r bg-blue-800"></span><span class="seat-mini-back bg-blue-900"></span><span>#${num}</span></button>`;
+                }
+                if (moveChosenSeats.includes(num)) {
+                    return `<button type="button" onclick="toggleMoveSeat(${num}, '${vanType}')" class="seat-mini bg-amber-400 border-2 border-amber-600 text-slate-900 font-extrabold text-[10px] ring-2 ring-amber-400/50 scale-105 flex items-center justify-center"><span class="seat-mini-arm-l bg-amber-600"></span><span class="seat-mini-arm-r bg-amber-600"></span><span class="seat-mini-back bg-amber-700"></span><span>#${num}</span></button>`;
+                }
+                return `<button type="button" onclick="toggleMoveSeat(${num}, '${vanType}')" class="seat-mini bg-lime-500 hover:bg-lime-400 border-2 border-lime-600 text-white font-extrabold text-[10px] flex items-center justify-center"><span class="seat-mini-arm-l bg-lime-700"></span><span class="seat-mini-arm-r bg-lime-700"></span><span class="seat-mini-back bg-lime-800"></span><span>#${num}</span></button>`;
+            };
+
+            if (vanType === 'NISSAN') {
+                container.innerHTML = `
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pb-1.5 border-b border-slate-200">${driverBox}${emptySlot}${emptySlot}${seatBtn(1)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pt-1">${seatBtn(2)}${seatBtn(3)}${aisleSlot}${doorSlot}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center">${seatBtn(4)}${seatBtn(5)}${aisleSlot}${seatBtn(6)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center">${seatBtn(7)}${seatBtn(8)}${aisleSlot}${seatBtn(9)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pt-1 border-t border-slate-200">${seatBtn(10)}${seatBtn(11)}${seatBtn(12)}${seatBtn(13)}</div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pb-1.5 border-b border-slate-200">${driverBox}${emptySlot}${seatBtn(2)}${seatBtn(1)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pt-1">${seatBtn(3)}${seatBtn(4)}${seatBtn(5)}${doorSlot}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center">${seatBtn(6)}${seatBtn(7)}${aisleSlot}${seatBtn(8)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center">${seatBtn(9)}${seatBtn(10)}${aisleSlot}${seatBtn(11)}</div>
+                    <div class="w-full grid grid-cols-4 gap-1 justify-items-center pt-1 border-t border-slate-200">${seatBtn(12)}${seatBtn(13)}${seatBtn(14)}${seatBtn(15)}</div>
+                `;
+            }
+
+            const hint = document.getElementById('moveSeatHint');
+            hint.innerText = moveChosenSeats.length > 0
+                ? `Asientos elegidos: ${moveChosenSeats.map(s => '#' + s).join(', ')} (de ${moveRequiredSeats})`
+                : `Toca ${moveRequiredSeats} asiento(s) verde(s) o deja que se asignen en automático.`;
+        }
+
+        function toggleMoveSeat(num, vanType) {
+            if (moveChosenSeats.includes(num)) {
+                moveChosenSeats = moveChosenSeats.filter(s => s !== num);
+            } else {
+                if (moveChosenSeats.length >= moveRequiredSeats) {
+                    moveChosenSeats.shift();
+                }
+                moveChosenSeats.push(num);
+                moveChosenSeats.sort((a, b) => a - b);
+            }
+            renderMoveLiveMap(vanType);
+        }
+
+        function closeMoveModal() {
+            moveTargetCode = null;
+            document.getElementById('moveModal').classList.add('hidden');
+        }
+
+        async function confirmMoveSchedule() {
+            if (!moveTargetCode) return;
+            const nuevaFecha = document.getElementById('moveNewDate').value;
+            const nuevaCorrida = document.getElementById('moveNewSchedule').value;
+            if (!nuevaFecha || !nuevaCorrida) { alert('Elige fecha y horario.'); return; }
+            if (isWednesday(nuevaFecha)) { alert('Los miércoles son día de descanso.'); return; }
+
+            const btn = document.getElementById('btnConfirmMove');
+            btn.disabled = true;
+            btn.innerText = 'Moviendo...';
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/mover-horario`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        codigo: moveTargetCode,
+                        nuevaCorrida,
+                        nuevaFecha,
+                        nuevosAsientos: moveChosenSeats
+                    })
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    closeMoveModal();
+                    await loadDashboardData();
+                    alert(`✅ Boleto movido a ${data.horario} (${nuevaFecha}) · Asientos: ${data.asientos.map(s => '#' + s).join(', ')}. Se notificó por WhatsApp.`);
+                } else {
+                    alert(data.error || 'No se pudo mover el boleto.');
+                }
+            } catch (e) {
+                alert('Error de conexión al mover horario.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Guardar Cambio';
+            }
+        }
+
         async function approveTransfer(codigo) {
             if (isDemoMode) { alert('Desactiva el modo demo para aprobar transferencias reales.'); return; }
             if (!confirm(`¿Confirmas que ya cayó el depósito para el boleto ${codigo}? Se enviará el pase QR al pasajero.`)) return;
@@ -514,53 +748,6 @@
                 }
             } catch (e) {
                 alert('Error de conexión al cancelar.');
-            }
-        }
-
-        function openMoveModal(codigo, pasajero) {
-            if (isDemoMode) { alert('Desactiva el modo demo para mover boletos reales.'); return; }
-            moveTargetCode = codigo;
-            document.getElementById('moveModalCode').innerText = codigo;
-            document.getElementById('moveModalPassenger').innerText = pasajero;
-            document.getElementById('moveNewDate').value = document.getElementById('datePicker').value;
-            document.getElementById('moveModal').classList.remove('hidden');
-        }
-
-        function closeMoveModal() {
-            moveTargetCode = null;
-            document.getElementById('moveModal').classList.add('hidden');
-        }
-
-        async function confirmMoveSchedule() {
-            if (!moveTargetCode) return;
-            const nuevaFecha = document.getElementById('moveNewDate').value;
-            const nuevaCorrida = document.getElementById('moveNewSchedule').value;
-            if (!nuevaFecha || !nuevaCorrida) { alert('Elige fecha y horario.'); return; }
-            if (isWednesday(nuevaFecha)) { alert('Los miércoles son día de descanso.'); return; }
-
-            const btn = document.getElementById('btnConfirmMove');
-            btn.disabled = true;
-            btn.innerText = 'Moviendo...';
-
-            try {
-                const resp = await fetch(`${API_BASE}/api/mover-horario`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ codigo: moveTargetCode, nuevaCorrida, nuevaFecha })
-                });
-                const data = await resp.json();
-                if (data.ok) {
-                    closeMoveModal();
-                    await loadDashboardData();
-                    alert(`✅ Boleto movido a ${data.horario} (${nuevaFecha}). Se notificó por WhatsApp.`);
-                } else {
-                    alert(data.error || 'No se pudo mover el boleto.');
-                }
-            } catch (e) {
-                alert('Error de conexión al mover horario.');
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Guardar Cambio';
             }
         }
 
