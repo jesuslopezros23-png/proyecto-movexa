@@ -90,6 +90,16 @@
     <!-- Contenedor Principal Flotante -->
     <div class="max-w-md w-full px-3.5 -mt-10 space-y-4">
 
+        <!-- Banner Modo Reagendar -->
+        <div id="rescheduleBanner" class="hidden bg-indigo-50 border-2 border-indigo-300 text-indigo-900 rounded-3xl p-4 shadow-lg space-y-1">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">🔄 Cambio de Horario</span>
+                <span id="rescheduleCodeBadge" class="font-mono font-extrabold text-[11px] bg-indigo-600 text-white px-2.5 py-0.5 rounded-full">MOVEXA-000000</span>
+            </div>
+            <p id="rescheduleInfoText" class="text-xs font-semibold leading-snug">Cargando detalles de tu reservación...</p>
+            <p class="text-[11px] text-indigo-700">Elige tu nueva fecha, horario y exactamente <strong id="rescheduleSeatCount">1</strong> asiento(s). Tu mismo código QR seguirá funcionando.</p>
+        </div>
+
         <!-- Tarjeta 1: Origen, Destino, Día (sin miércoles) y Horario -->
         <div class="bg-white rounded-3xl p-5 shadow-xl shadow-blue-900/10 border border-slate-200/80 space-y-4">
             <div class="relative space-y-2.5">
@@ -151,6 +161,7 @@
                     <select id="stopSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500 transition"></select>
                 </div>
 
+                <div id="passengerFieldsGroup" class="space-y-3">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nombre del Pasajero Titular</label>
                     <input type="text" id="passengerName" placeholder="Ej. Juan Pérez Martínez" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
@@ -160,6 +171,7 @@
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">WhatsApp para tu Boleto y Recordatorio (10 dígitos)</label>
                     <input type="tel" inputmode="numeric" maxlength="13" id="passengerPhone" placeholder="Ej. 2311234567" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition">
                     <p class="text-[10px] text-slate-400 mt-1">Te enviaremos tu boleto y un aviso 30 minutos antes de tu salida.</p>
+                </div>
                 </div>
             </div>
         </div>
@@ -223,7 +235,7 @@
             </div>
 
             <!-- Forma de Pago (Efectivo vs Transferencia) -->
-            <div class="space-y-2 pt-1">
+            <div id="paymentMethodGroup" class="space-y-2 pt-1">
                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">¿Cómo vas a pagar?</label>
                 <div class="grid grid-cols-2 gap-2.5">
                     <button type="button" id="payCashBtn" onclick="selectPaymentMethod('EFECTIVO')" class="p-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-left transition">
@@ -238,7 +250,7 @@
             </div>
 
             <!-- Resumen de Total -->
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 flex justify-between items-center text-xs">
+            <div id="summaryTotalRow" class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 flex justify-between items-center text-xs">
                 <span class="font-bold text-slate-600" id="summarySeatsText">0 asientos seleccionados</span>
                 <span class="font-extrabold text-blue-700 font-mono text-sm" id="summaryTotalText">$0.00 MXN</span>
             </div>
@@ -248,7 +260,7 @@
             </button>
         </div>
 
-        <!-- Tarjeta 3A: Apartado Pendiente de Transferencia (Sin QR hasta que Clara apruebe) -->
+        <!-- Tarjeta 3A: Apartado Pendiente de Transferencia -->
         <div id="transferPendingCard" class="hidden bg-white rounded-3xl p-5 shadow-xl shadow-blue-900/10 border-2 border-amber-300 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
@@ -270,7 +282,6 @@
                 <p><span class="font-bold">Banco:</span> BBVA Bancomer</p>
                 <p><span class="font-bold">CLABE:</span> <span class="font-mono font-bold">012 680 015 489 302 119</span></p>
                 <p><span class="font-bold">Titular:</span> MOVEXA Transporte Express</p>
-                <p><span class="font-bold">Tarjeta OXXO:</span> <span class="font-mono font-bold">4152 3138 9012 3456</span></p>
                 <p class="text-[11px] text-blue-800 pt-1">⚠️ Pon tu código <strong id="pendingConceptCode" class="font-mono">MOVEXA</strong> en el concepto de pago.</p>
             </div>
 
@@ -368,6 +379,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         const userPhone = urlParams.get('phone') || '';
         const origenParam = (urlParams.get('origen') || '').toLowerCase();
+        const reagendarCode = (urlParams.get('reagendar') || '').trim().toUpperCase();
         const SESSION_ID = 'SES-' + Math.random().toString(36).substring(2, 10);
         const PRECIO_BOLETO = 200;
 
@@ -396,6 +408,7 @@
         let lastTicketCode = '';
         let selectedPaymentMethod = 'EFECTIVO';
         let claraWhatsappGlobal = '';
+        let rescheduleData = null;
 
         const driverBoxHtml = `
             <div class="seat-btn bg-amber-400 border-2 border-amber-500 text-slate-900 font-extrabold text-[9px] flex flex-col items-center justify-center shadow-sm">
@@ -796,6 +809,10 @@
                 } catch (_) {}
                 if (selectedSeats.length === 0) stopHoldTimer();
             } else {
+                if (rescheduleData && selectedSeats.length >= rescheduleData.asientos.length) {
+                    alert(`Tu boleto tiene ${rescheduleData.asientos.length} asiento(s). Desmarca uno primero si quieres cambiarlo por el #${num}.`);
+                    return;
+                }
                 try {
                     const resp = await fetch(`${API_BASE}/api/apartar-temporal`, {
                         method: 'POST',
@@ -854,6 +871,81 @@
         }
 
         async function confirmBooking() {
+            if (rescheduleData) {
+                const requiredCount = rescheduleData.asientos.length;
+                if (selectedSeats.length !== requiredCount) {
+                    alert(`Por favor selecciona exactamente ${requiredCount} asiento(s) disponible(s) para completar tu cambio.`);
+                    return;
+                }
+                const orig = document.getElementById('originSelect').value;
+                const dest = document.getElementById('destSelect').value;
+                const fecha = document.getElementById('dateSelect').value;
+                const stopElem = document.getElementById('stopSelect');
+                const stopId = stopElem.value;
+                const schedElem = document.getElementById('scheduleSelect');
+                const schedCode = schedElem.value;
+                if (!schedCode) { alert('No hay horarios disponibles para la fecha elegida.'); return; }
+                const schedText = schedElem.options[schedElem.selectedIndex].text;
+                const timeShort = schedText.split('·')[0].trim();
+
+                const btnConfirm = document.getElementById('btnConfirmBooking');
+                const originalText = btnConfirm.innerText;
+                btnConfirm.disabled = true;
+                btnConfirm.innerText = 'Actualizando tu horario...';
+
+                try {
+                    const resp = await fetch(`${API_BASE}/api/mover-horario`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            codigo: rescheduleData.codigo,
+                            nuevaCorrida: schedCode,
+                            nuevaFecha: fecha,
+                            nuevosAsientos: selectedSeats,
+                            paradaId: stopId
+                        })
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok || !data.ok) {
+                        alert(data.error || 'No se pudo cambiar el horario.');
+                        await loadOccupiedSeats(true);
+                        return;
+                    }
+
+                    stopHoldTimer();
+                    lastTicketCode = data.codigo || rescheduleData.codigo;
+                    const seatsText = data.asientos.map(n => `#${n}`).join(', ');
+                    document.getElementById('transferPendingCard').classList.add('hidden');
+                    document.getElementById('ticketFromCode').innerText = orig === 'Puebla' ? 'PUE' : 'TEZ';
+                    document.getElementById('ticketFromCity').innerText = orig;
+                    document.getElementById('ticketToCode').innerText = dest === 'Puebla' ? 'PUE' : 'TEZ';
+                    document.getElementById('ticketToCity').innerText = dest;
+                    document.getElementById('ticketSeatBig').innerText = seatsText;
+                    document.getElementById('ticketPassenger').innerText = data.nombre || rescheduleData.nombre;
+                    document.getElementById('ticketDate').innerText = fecha;
+                    document.getElementById('ticketTime').innerText = data.hora || timeShort;
+                    document.getElementById('ticketStop').innerText = data.bajada || stopElem.options[stopElem.selectedIndex].text.split('(')[0].trim();
+                    document.getElementById('ticketCount').innerText = data.asientos.length;
+                    document.getElementById('ticketTotal').innerText = `$${(data.asientos.length * PRECIO_BOLETO).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+                    document.getElementById('ticketCode').innerText = lastTicketCode;
+                    document.getElementById('qrcode').innerHTML = `<img src="${data.qrDataUrl}" alt="Pase QR MOVEXA" class="w-40 h-40 mx-auto block" />`;
+                    document.getElementById('qrResult').classList.remove('hidden');
+                    document.getElementById('qrResult').scrollIntoView({ behavior: 'smooth' });
+                    rescheduleData.fecha = fecha;
+                    rescheduleData.hora12 = data.hora || timeShort;
+                    rescheduleData.asientos = data.asientos;
+                    rescheduleData.ruta = `${orig} ➔ ${dest}`;
+                    document.getElementById('rescheduleInfoText').innerText = `✅ ¡Cambio listo! Tu boleto ahora sale el ${fecha} (${rescheduleData.hora12}), ${rescheduleData.ruta}, asientos ${seatsText}.`;
+                    await loadOccupiedSeats(false);
+                } catch (_) {
+                    alert('Error de conexión con el servidor. Intenta de nuevo en unos segundos.');
+                } finally {
+                    btnConfirm.disabled = false;
+                    btnConfirm.innerText = originalText;
+                }
+                return;
+            }
+
             const name = document.getElementById('passengerName').value.trim();
             const rawPhone = (document.getElementById('passengerPhone').value || userPhone || '').replace(/[^0-9]/g, '');
             if (!name) { alert('Por favor ingresa tu nombre completo.'); return; }
@@ -1013,9 +1105,43 @@
             document.getElementById('destSelect').value = 'Puebla';
         }
 
+        async function initRescheduleMode() {
+            if (!reagendarCode) return;
+            const banner = document.getElementById('rescheduleBanner');
+            banner.classList.remove('hidden');
+            document.getElementById('rescheduleCodeBadge').innerText = reagendarCode;
+            try {
+                const resp = await fetch(`${API_BASE}/api/reserva/${encodeURIComponent(reagendarCode)}`);
+                const data = await resp.json();
+                if (!resp.ok || !data.ok || !data.reserva) {
+                    document.getElementById('rescheduleInfoText').innerText = data.error || 'No se encontró esta reservación activa.';
+                    document.getElementById('btnConfirmBooking').disabled = true;
+                    document.getElementById('btnConfirmBooking').classList.add('opacity-50', 'cursor-not-allowed');
+                    return;
+                }
+                rescheduleData = data.reserva;
+                document.getElementById('rescheduleInfoText').innerText = `Hola ${rescheduleData.nombre} 😊 Actual: ${rescheduleData.ruta} · ${rescheduleData.fecha} (${rescheduleData.hora12}) · Asientos ${rescheduleData.asientosTxt}.`;
+                document.getElementById('rescheduleSeatCount').innerText = rescheduleData.asientos.length;
+                document.getElementById('passengerFieldsGroup').classList.add('hidden');
+                document.getElementById('paymentMethodGroup').classList.add('hidden');
+                document.getElementById('btnConfirmBooking').innerText = '🔄 Confirmar Cambio de Horario';
+                if (rescheduleData.origen && rescheduleData.origen.toLowerCase().includes('puebla')) {
+                    document.getElementById('originSelect').value = 'Puebla';
+                    document.getElementById('destSelect').value = 'Teziutlán';
+                } else {
+                    document.getElementById('originSelect').value = 'Teziutlán';
+                    document.getElementById('destSelect').value = 'Puebla';
+                }
+                updateSchedulesAndStops();
+            } catch (_) {
+                document.getElementById('rescheduleInfoText').innerText = 'No se pudo cargar tu reservación. Intenta de nuevo en unos segundos.';
+            }
+        }
+
         loadPublicConfig();
         initDates();
         updateSchedulesAndStops();
+        initRescheduleMode();
 
         setInterval(() => loadOccupiedSeats(true), 5000);
     </script>
