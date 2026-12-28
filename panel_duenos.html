@@ -160,6 +160,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <a href="webview_asientos.html" target="_blank" class="text-xs bg-emerald-500 hover:bg-emerald-600 border border-emerald-400 text-white font-extrabold px-3.5 py-2 rounded-xl transition shadow-md flex items-center gap-1.5">
+                    🪑 Selector de Asientos
+                </a>
                 <button onclick="openResetModal()" class="text-xs bg-white/10 hover:bg-rose-500/90 border border-white/20 text-white font-bold px-3 py-2 rounded-xl transition">
                     🔒 Reiniciar día
                 </button>
@@ -415,16 +418,26 @@
         const MOVE_SCHEDULES = {
             'Teziutlán->Puebla': [
                 { code: 'TEZ-PUE-0500', van: 'TOYOTA', label: '05:00 AM (Toyota · 15 pax)' },
+                { code: 'TEZ-PUE-0600', van: 'NISSAN', label: '06:00 AM (Nissan · 13 pax)' },
                 { code: 'TEZ-PUE-0800', van: 'NISSAN', label: '08:00 AM (Nissan · 13 pax)' },
                 { code: 'TEZ-PUE-1100', van: 'TOYOTA', label: '11:00 AM (Toyota · 15 pax)' },
+                { code: 'TEZ-PUE-1200', van: 'NISSAN', label: '12:00 PM (Nissan · 13 pax)' },
+                { code: 'TEZ-PUE-1400', van: 'TOYOTA', label: '02:00 PM (Toyota · 15 pax)' },
+                { code: 'TEZ-PUE-1600', van: 'NISSAN', label: '04:00 PM (Nissan · 13 pax)' },
+                { code: 'TEZ-PUE-1700', van: 'TOYOTA', label: '05:00 PM (Toyota · 15 pax)' },
                 { code: 'TEZ-PUE-2000', van: 'NISSAN', label: '08:00 PM (Nissan · 13 pax)' }
             ],
             'Puebla->Teziutlán': [
                 { code: 'PUE-TEZ-0500', van: 'NISSAN', label: '05:00 AM (Nissan · 13 pax)' },
                 { code: 'PUE-TEZ-0800', van: 'TOYOTA', label: '08:00 AM (Toyota · 15 pax)' },
+                { code: 'PUE-TEZ-0900', van: 'NISSAN', label: '09:00 AM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-1000', van: 'NISSAN', label: '10:00 AM (Nissan · 13 pax)' },
                 { code: 'PUE-TEZ-1100', van: 'NISSAN', label: '11:00 AM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-1300', van: 'TOYOTA', label: '01:00 PM (Toyota · 15 pax)' },
                 { code: 'PUE-TEZ-1400', van: 'TOYOTA', label: '02:00 PM (Toyota · 15 pax)' },
+                { code: 'PUE-TEZ-1500', van: 'NISSAN', label: '03:00 PM (Nissan · 13 pax)' },
                 { code: 'PUE-TEZ-1700', van: 'NISSAN', label: '05:00 PM (Nissan · 13 pax)' },
+                { code: 'PUE-TEZ-1900', van: 'TOYOTA', label: '07:00 PM (Toyota · 15 pax)' },
                 { code: 'PUE-TEZ-2000', van: 'TOYOTA', label: '08:00 PM (Toyota · 15 pax)' }
             ]
         };
@@ -989,8 +1002,14 @@
         const UNIT_SCHEDULES_META = {
             1: [
                 { code: 'PUE-TEZ-0500', short: '05:00 AM Pue➔Tez', hora: '05:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-0600', short: '06:00 AM Tez➔Pue', hora: '06:00:00', origen: 'Teziutlán', destino: 'Puebla' },
                 { code: 'TEZ-PUE-0800', short: '08:00 AM Tez➔Pue', hora: '08:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-0900', short: '09:00 AM Pue➔Tez', hora: '09:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'PUE-TEZ-1000', short: '10:00 AM Pue➔Tez', hora: '10:00:00', origen: 'Puebla', destino: 'Teziutlán' },
                 { code: 'PUE-TEZ-1100', short: '11:00 AM Pue➔Tez', hora: '11:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-1200', short: '12:00 PM Tez➔Pue', hora: '12:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-1500', short: '03:00 PM Pue➔Tez', hora: '15:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-1600', short: '04:00 PM Tez➔Pue', hora: '16:00:00', origen: 'Teziutlán', destino: 'Puebla' },
                 { code: 'PUE-TEZ-1700', short: '05:00 PM Pue➔Tez', hora: '17:00:00', origen: 'Puebla', destino: 'Teziutlán' },
                 { code: 'TEZ-PUE-2000', short: '08:00 PM Tez➔Pue', hora: '20:00:00', origen: 'Teziutlán', destino: 'Puebla' }
             ],
@@ -998,7 +1017,11 @@
                 { code: 'TEZ-PUE-0500', short: '05:00 AM Tez➔Pue', hora: '05:00:00', origen: 'Teziutlán', destino: 'Puebla' },
                 { code: 'PUE-TEZ-0800', short: '08:00 AM Pue➔Tez', hora: '08:00:00', origen: 'Puebla', destino: 'Teziutlán' },
                 { code: 'TEZ-PUE-1100', short: '11:00 AM Tez➔Pue', hora: '11:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-1300', short: '01:00 PM Pue➔Tez', hora: '13:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-1400', short: '02:00 PM Tez➔Pue', hora: '14:00:00', origen: 'Teziutlán', destino: 'Puebla' },
                 { code: 'PUE-TEZ-1400', short: '02:00 PM Pue➔Tez', hora: '14:00:00', origen: 'Puebla', destino: 'Teziutlán' },
+                { code: 'TEZ-PUE-1700', short: '05:00 PM Tez➔Pue', hora: '17:00:00', origen: 'Teziutlán', destino: 'Puebla' },
+                { code: 'PUE-TEZ-1900', short: '07:00 PM Pue➔Tez', hora: '19:00:00', origen: 'Puebla', destino: 'Teziutlán' },
                 { code: 'PUE-TEZ-2000', short: '08:00 PM Pue➔Tez', hora: '20:00:00', origen: 'Puebla', destino: 'Teziutlán' }
             ]
         };

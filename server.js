@@ -45,21 +45,32 @@ const DATOS_PAGO = `
 💳 *Datos para Transferencia Bancaria*
 ───────────────────────
 🏦 *Banco:* BBVA Bancomer
-🔢 *CLABE:* 012 680 015 489 302 119
-👤 *Titular:* MOVEXA Transporte Express
+💳 *Cuenta:* 152 484 8222
+🔢 *CLABE:* 0126 7201 5248 482228
+👤 *Titular:* Clara Ibeth García Ramos
 
 📝 *Tip rápido:* Anota tu código *MOVEXA* en el concepto y envíanos tu comprobante para activar tu pase QR al momento. ✨`;
 
 const CORRIDA_MAP = {
     'TEZ-PUE-0500': { origen: 'Teziutlán', destino: 'Puebla', hora: '05:00:00', unidadId: 2, label: '05:00 AM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-0600': { origen: 'Teziutlán', destino: 'Puebla', hora: '06:00:00', unidadId: 1, label: '06:00 AM (Teziutlán ➔ Puebla)' },
     'TEZ-PUE-0800': { origen: 'Teziutlán', destino: 'Puebla', hora: '08:00:00', unidadId: 1, label: '08:00 AM (Teziutlán ➔ Puebla)' },
     'TEZ-PUE-1100': { origen: 'Teziutlán', destino: 'Puebla', hora: '11:00:00', unidadId: 2, label: '11:00 AM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-1200': { origen: 'Teziutlán', destino: 'Puebla', hora: '12:00:00', unidadId: 1, label: '12:00 PM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-1400': { origen: 'Teziutlán', destino: 'Puebla', hora: '14:00:00', unidadId: 2, label: '02:00 PM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-1600': { origen: 'Teziutlán', destino: 'Puebla', hora: '16:00:00', unidadId: 1, label: '04:00 PM (Teziutlán ➔ Puebla)' },
+    'TEZ-PUE-1700': { origen: 'Teziutlán', destino: 'Puebla', hora: '17:00:00', unidadId: 2, label: '05:00 PM (Teziutlán ➔ Puebla)' },
     'TEZ-PUE-2000': { origen: 'Teziutlán', destino: 'Puebla', hora: '20:00:00', unidadId: 1, label: '08:00 PM (Teziutlán ➔ Puebla)' },
     'PUE-TEZ-0500': { origen: 'Puebla', destino: 'Teziutlán', hora: '05:00:00', unidadId: 1, label: '05:00 AM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-0800': { origen: 'Puebla', destino: 'Teziutlán', hora: '08:00:00', unidadId: 2, label: '08:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-0900': { origen: 'Puebla', destino: 'Teziutlán', hora: '09:00:00', unidadId: 1, label: '09:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1000': { origen: 'Puebla', destino: 'Teziutlán', hora: '10:00:00', unidadId: 1, label: '10:00 AM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-1100': { origen: 'Puebla', destino: 'Teziutlán', hora: '11:00:00', unidadId: 1, label: '11:00 AM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1300': { origen: 'Puebla', destino: 'Teziutlán', hora: '13:00:00', unidadId: 2, label: '01:00 PM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-1400': { origen: 'Puebla', destino: 'Teziutlán', hora: '14:00:00', unidadId: 2, label: '02:00 PM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1500': { origen: 'Puebla', destino: 'Teziutlán', hora: '15:00:00', unidadId: 1, label: '03:00 PM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-1700': { origen: 'Puebla', destino: 'Teziutlán', hora: '17:00:00', unidadId: 1, label: '05:00 PM (Puebla ➔ Teziutlán)' },
+    'PUE-TEZ-1900': { origen: 'Puebla', destino: 'Teziutlán', hora: '19:00:00', unidadId: 2, label: '07:00 PM (Puebla ➔ Teziutlán)' },
     'PUE-TEZ-2000': { origen: 'Puebla', destino: 'Teziutlán', hora: '20:00:00', unidadId: 2, label: '08:00 PM (Puebla ➔ Teziutlán)' }
 };
 
@@ -1698,7 +1709,7 @@ async function checkAndSendTripReminders() {
                         codigo: firstCode,
                         codigos: g.codigos,
                         tienePendienteEfectivo: g.tienePendienteEfectivo,
-                        fechaCreacion: g.fecha_creacion
+                        fechaCreacion: g.fechaCreacion
                     });
                 }
             }

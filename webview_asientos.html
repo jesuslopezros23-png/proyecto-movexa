@@ -260,7 +260,7 @@
             </button>
         </div>
 
-        <!-- Tarjeta 3A: Apartado Pendiente de Transferencia -->
+        <!-- Tarjeta 3A: Apartado Pendiente de Transferencia (Sin QR hasta que Clara apruebe) -->
         <div id="transferPendingCard" class="hidden bg-white rounded-3xl p-5 shadow-xl shadow-blue-900/10 border-2 border-amber-300 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
@@ -280,8 +280,9 @@
             <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs space-y-1.5 text-blue-900">
                 <p class="font-extrabold text-[11px] uppercase tracking-wider text-blue-700">💳 Datos Bancarios MOVEXA</p>
                 <p><span class="font-bold">Banco:</span> BBVA Bancomer</p>
-                <p><span class="font-bold">CLABE:</span> <span class="font-mono font-bold">012 680 015 489 302 119</span></p>
-                <p><span class="font-bold">Titular:</span> MOVEXA Transporte Express</p>
+                <p><span class="font-bold">Cuenta:</span> <span class="font-mono font-bold">152 484 8222</span></p>
+                <p><span class="font-bold">CLABE:</span> <span class="font-mono font-bold">0126 7201 5248 482228</span></p>
+                <p><span class="font-bold">Titular:</span> Clara Ibeth García Ramos</p>
                 <p class="text-[11px] text-blue-800 pt-1">⚠️ Pon tu código <strong id="pendingConceptCode" class="font-mono">MOVEXA</strong> en el concepto de pago.</p>
             </div>
 
@@ -400,6 +401,66 @@
             ]
         };
 
+        // Horarios oficiales publicados por día (0=Dom, 1=Lun, 2=Mar, 5=Vie, 6=Sáb; Jue usa provisional)
+        const SCHEDULES_BY_DAY = {
+            1: { // Lunes
+                'Teziutlán->Puebla': [
+                    { code: 'TEZ-PUE-0500', van: 'TOYOTA', hour: 5, min: 0, label: '05:00 AM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-0800', van: 'NISSAN', hour: 8, min: 0, label: '08:00 AM · Unidad 13 asientos' },
+                    { code: 'TEZ-PUE-1200', van: 'NISSAN', hour: 12, min: 0, label: '12:00 PM · Unidad 13 asientos' }
+                ],
+                'Puebla->Teziutlán': [
+                    { code: 'PUE-TEZ-0500', van: 'NISSAN', hour: 5, min: 0, label: '05:00 AM · Unidad 13 asientos' },
+                    { code: 'PUE-TEZ-0800', van: 'TOYOTA', hour: 8, min: 0, label: '08:00 AM · Unidad 15 asientos' },
+                    { code: 'PUE-TEZ-1300', van: 'TOYOTA', hour: 13, min: 0, label: '01:00 PM · Unidad 15 asientos' },
+                    { code: 'PUE-TEZ-1500', van: 'NISSAN', hour: 15, min: 0, label: '03:00 PM · Unidad 13 asientos' }
+                ]
+            },
+            2: { // Martes
+                'Teziutlán->Puebla': [
+                    { code: 'TEZ-PUE-0600', van: 'NISSAN', hour: 6, min: 0, label: '06:00 AM · Unidad 13 asientos' },
+                    { code: 'TEZ-PUE-1400', van: 'TOYOTA', hour: 14, min: 0, label: '02:00 PM · Unidad 15 asientos' }
+                ],
+                'Puebla->Teziutlán': [
+                    { code: 'PUE-TEZ-1000', van: 'NISSAN', hour: 10, min: 0, label: '10:00 AM · Unidad 13 asientos' },
+                    { code: 'PUE-TEZ-1700', van: 'NISSAN', hour: 17, min: 0, label: '05:00 PM · Unidad 13 asientos' }
+                ]
+            },
+            5: { // Viernes
+                'Teziutlán->Puebla': [
+                    { code: 'TEZ-PUE-1400', van: 'TOYOTA', hour: 14, min: 0, label: '02:00 PM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-1600', van: 'NISSAN', hour: 16, min: 0, label: '04:00 PM · Unidad 13 asientos' }
+                ],
+                'Puebla->Teziutlán': [
+                    { code: 'PUE-TEZ-1700', van: 'NISSAN', hour: 17, min: 0, label: '05:00 PM · Unidad 13 asientos' },
+                    { code: 'PUE-TEZ-1900', van: 'TOYOTA', hour: 19, min: 0, label: '07:00 PM · Unidad 15 asientos' }
+                ]
+            },
+            6: { // Sábado
+                'Teziutlán->Puebla': [
+                    { code: 'TEZ-PUE-0500', van: 'TOYOTA', hour: 5, min: 0, label: '05:00 AM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-1200', van: 'NISSAN', hour: 12, min: 0, label: '12:00 PM · Unidad 13 asientos' }
+                ],
+                'Puebla->Teziutlán': [
+                    { code: 'PUE-TEZ-0900', van: 'NISSAN', hour: 9, min: 0, label: '09:00 AM · Unidad 13 asientos' },
+                    { code: 'PUE-TEZ-1500', van: 'NISSAN', hour: 15, min: 0, label: '03:00 PM · Unidad 13 asientos' }
+                ]
+            },
+            0: { // Domingo
+                'Teziutlán->Puebla': [
+                    { code: 'TEZ-PUE-1100', van: 'TOYOTA', hour: 11, min: 0, label: '11:00 AM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-1400', van: 'TOYOTA', hour: 14, min: 0, label: '02:00 PM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-1700', van: 'TOYOTA', hour: 17, min: 0, label: '05:00 PM · Unidad 15 asientos' },
+                    { code: 'TEZ-PUE-2000', van: 'NISSAN', hour: 20, min: 0, label: '08:00 PM · Unidad 13 asientos' }
+                ],
+                'Puebla->Teziutlán': [
+                    { code: 'PUE-TEZ-1400', van: 'TOYOTA', hour: 14, min: 0, label: '02:00 PM · Unidad 15 asientos' },
+                    { code: 'PUE-TEZ-1700', van: 'NISSAN', hour: 17, min: 0, label: '05:00 PM · Unidad 13 asientos' },
+                    { code: 'PUE-TEZ-2000', van: 'TOYOTA', hour: 20, min: 0, label: '08:00 PM · Unidad 15 asientos' }
+                ]
+            }
+        };
+
         let selectedSeats = [];
         let occupiedSeats = [];
         let heldByOthers = [];
@@ -455,7 +516,11 @@
         }
 
         function getAvailableSchedulesForDate(orig, dest, dateStr) {
-            const list = SCHEDULES_BY_DIRECTION[`${orig}->${dest}`] || SCHEDULES_BY_DIRECTION['Teziutlán->Puebla'];
+            const key = `${orig}->${dest}`;
+            const [yy, mm, dd] = (dateStr || getMexicoNow().dateStr).split('-').map(Number);
+            const dow = new Date(yy, mm - 1, dd).getDay();
+            const dayMap = SCHEDULES_BY_DAY[dow] || SCHEDULES_BY_DIRECTION;
+            const list = dayMap[key] || SCHEDULES_BY_DIRECTION[key] || SCHEDULES_BY_DIRECTION['Teziutlán->Puebla'];
             const mx = getMexicoNow();
             if (dateStr !== mx.dateStr) return list;
             return list.filter(s => (s.hour * 60 + s.min) > (mx.minutes + 10));
