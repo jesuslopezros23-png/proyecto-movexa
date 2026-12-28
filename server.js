@@ -30,7 +30,25 @@ const VERIFY_TOKEN = process.env.WEBHOOK_VERIFY_TOKEN || 'teziutlan_puebla_token
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
 const REMINDER_TEMPLATE_NAME = String(process.env.WHATSAPP_REMINDER_TEMPLATE || '').trim();
-const CLARA_WHATSAPP = formatMexicanPhone(process.env.CLARA_WHATSAPP || '');
+const CLARA_WHATSAPP = formatMexicanPhone(process.env.CLARA_WHATSAPP || '522311804697');
+const MARIANA_WHATSAPP = formatMexicanPhone(process.env.MARIANA_WHATSAPP || '');
+
+// Candado en memoria para evitar doble aprobación/rechazo de un mismo comprobante
+const transferActionsLog = new Map();
+
+function getReviewerList() {
+    const list = [];
+    if (CLARA_WHATSAPP) list.push({ nombre: 'Clara', tel: CLARA_WHATSAPP });
+    if (MARIANA_WHATSAPP && MARIANA_WHATSAPP !== CLARA_WHATSAPP) {
+        list.push({ nombre: 'Mariana', tel: MARIANA_WHATSAPP });
+    }
+    return list;
+}
+
+function getReviewerByPhone(phone) {
+    const clean = formatMexicanPhone(phone || '');
+    return getReviewerList().find(r => r.tel === clean) || null;
+}
 
 const SUPABASE_BASE = (process.env.SUPABASE_URL || 'https://shjhxmnfhvzftiuktprw.supabase.co')
     .replace(/\/rest\/v1\/?$/, '')
@@ -97,6 +115,8 @@ function formatMexicanPhone(phone) {
     let clean = phone.toString().replace(/[^0-9]/g, '');
     if (clean.startsWith('521') && clean.length === 13) {
         clean = '52' + clean.substring(3);
+    } else if (clean.length === 10) {
+        clean = '52' + clean;
     }
     return clean;
 }
@@ -451,23 +471,13 @@ app.post('/api/reservar', async (req, res) => {
 
         const totalMXN = seatList.length * PRECIO_BOLETO;
 
-        // Si eligió transferencia, NO enviamos el QR aún; mandamos instrucciones + botón para enviar comprobante
+        // Si eligió transferencia, NO enviamos el QR aún; pedimos enviar el comprobante en este mismo chat
         if (formaPago === 'TRANSFERENCIA') {
             if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID && !telLimpio.startsWith('LOCAL')) {
                 const seatsTxt = seatList.map(n => `#${n}`).join(', ');
                 const msg = `¡Hola, *${nombre.trim()}*! 👋 Ya apartamos tus lugares temporalmente:\n\n🎟️ *Código (ponlo en el concepto):* ${codigoBase}\n🚐 *Ruta:* ${corridaInfo.label}\n📅 *Fecha:* ${fechaViaje}\n💺 *Asientos:* ${seatsTxt}\n💰 *Total:* $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}\n\nEn cuanto validemos tu comprobante, te enviaremos tu *boleto QR oficial* por aquí. 🙌`;
-                if (CLARA_WHATSAPP) {
-                    const prefill = encodeURIComponent(`Hola, te comparto mi comprobante del código ${codigoBase}`);
-                    await sendCtaUrlButton(
-                        telLimpio,
-                        '⏳ Apartado Pendiente de Pago',
-                        msg,
-                        'Enviar comprobante',
-                        `https://wa.me/${CLARA_WHATSAPP}?text=${prefill}`
-                    );
-                } else {
-                    await sendTextMessage(telLimpio, `⏳ *Apartado Pendiente de Pago - MOVEXA*\n\n${msg}`);
-                }
+                const msgConInstruccion = `${msg}\n\n📸 *Solo envía la foto o PDF de tu comprobante aquí mismo en este chat* y en cuanto nuestro equipo lo valide recibirás tu pase QR oficial.`;
+                await sendTextMessage(telLimpio, `⏳ *Apartado Pendiente de Pago - MOVEXA*\n\n${msgConInstruccion}`);
             }
             return res.json({
                 ok: true,
@@ -737,6 +747,7 @@ app.post('/api/aprobar-transferencia', async (req, res) => {
             { estatus_pago: 'PAGADO_TRANSF' },
             { headers: supaHeaders() }
         );
+        transferActionsLog.set(baseCode, { action: 'APROBADO', por: 'Panel de Dueños', timestamp: Date.now() });
 
         const first = rows[0];
         const tel = formatMexicanPhone(first.pasajeros?.whatsapp_id || first.pasajeros?.telefono || '');
@@ -1155,34 +1166,164 @@ async function sendPaymentInstructionsToUser(from) {
     const pendiente = activas.find(r => r.estatusPago === 'PENDIENTE_TRANSF' || r.estatusPago === 'PENDIENTE') || activas[0];
 
     if (pendiente) {
-        const msg = `¡Con gusto! 😊 Aquí tienes los datos para completar el pago de tu reservación:\n\n🎟️ *Tu código (ponlo en el concepto):* ${pendiente.codigo}\n🚐 *Ruta:* ${pendiente.ruta}\n📅 *Fecha:* ${pendiente.fecha} · ${pendiente.hora12}\n💺 *Asientos:* ${pendiente.asientosTxt}\n💰 *Total:* $${pendiente.totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}`;
-        if (CLARA_WHATSAPP) {
-            const prefill = encodeURIComponent(`Hola, te comparto mi comprobante de pago del código ${pendiente.codigo}`);
-            await sendCtaUrlButton(
-                from,
-                '💳 Pago por Transferencia',
-                msg,
-                'Enviar comprobante',
-                `https://wa.me/${CLARA_WHATSAPP}?text=${prefill}`
-            );
+        const msg = `¡Con gusto! 😊 Aquí tienes los datos para completar el pago de tu reservación:\n\n🎟️ *Tu código (ponlo en el concepto):* ${pendiente.codigo}\n🚐 *Ruta:* ${pendiente.ruta}\n📅 *Fecha:* ${pendiente.fecha} · ${pendiente.hora12}\n💺 *Asientos:* ${pendiente.asientosTxt}\n💰 *Total:* $${pendiente.totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}\n\n📸 *Envía tu comprobante (foto o PDF) aquí mismo en este chat* para enviarlo a validación y activar tu pase QR al instante.`;
+        await sendTextMessage(from, msg);
+        return;
+    }
+
+    const msgSinReserva = `¡Claro que sí! 😊 Aquí tienes nuestros datos para pago por transferencia bancaria:\n${DATOS_PAGO}\n\nSi todavía no apartas tu lugar, escríbenos *hola* para elegir tus asientos. Cuando ya tengas tu código *MOVEXA*, mándanos tu comprobante *aquí mismo en este chat*. 🚐`;
+    await sendTextMessage(from, msgSinReserva);
+}
+
+async function handleIncomingReceipt(from, messageType, mediaObj) {
+    const reviewers = getReviewerList();
+    const captionRaw = String(mediaObj?.caption || '').trim();
+    const codeMatch = captionRaw.match(/MOVEXA-\d+/i);
+
+    let target = null;
+    if (codeMatch) {
+        target = await getReservationDetailsByCode(codeMatch[0].toUpperCase());
+    }
+    if (!target) {
+        const activas = await findActiveReservationsByPhone(from);
+        target = activas.find(r => r.estatusPago === 'PENDIENTE_TRANSF' || r.estatusPago === 'PENDIENTE') || activas[0] || null;
+    }
+
+    if (!target) {
+        await sendTextMessage(
+            from,
+            `📩 Recibimos tu archivo, pero no encontramos una reservación activa ligada a este número.\n\nSi reservaste desde otro teléfono, reenvíanos la foto escribiendo tu código (ejemplo: *MOVEXA-123456*) en el comentario, o escribe *hola* para apartar tu lugar. 🚐`
+        );
+        return;
+    }
+
+    if (target.estatusPago === 'PAGADO_TRANSF') {
+        await sendTextMessage(
+            from,
+            `✅ Tu boleto *${target.codigo}* ya aparece como *pagado y aprobado*. No necesitas reenviar comprobante. 🙌`
+        );
+        return;
+    }
+
+    const totalMXN = (target.asientos?.length || 1) * PRECIO_BOLETO;
+    const summaryCaption = `🧾 *Nuevo Comprobante MOVEXA*\n🎟️ *Código:* ${target.codigo}\n👤 *Pasajero:* ${target.nombre}\n📞 *Tel:* ${target.tel || from}\n🚐 *Ruta:* ${target.ruta}\n📅 *Fecha:* ${target.fecha} · ${target.hora12}\n💺 *Asientos:* ${target.asientosTxt}\n💰 *Total:* $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+
+    if (reviewers.length === 0) {
+        await sendTextMessage(
+            from,
+            `📩 ¡Recibimos tu comprobante del código *${target.codigo}*! En breve nuestro equipo lo validará y te enviará tu pase QR por aquí. 🙌`
+        );
+        return;
+    }
+
+    const mediaId = mediaObj?.id;
+    const docFilename = mediaObj?.filename || `comprobante_${target.codigo}.pdf`;
+
+    for (const rev of reviewers) {
+        if (mediaId) {
+            if (messageType === 'image') {
+                await sendMediaByIdMessage(rev.tel, 'image', mediaId, summaryCaption);
+            } else {
+                await sendMediaByIdMessage(rev.tel, 'document', mediaId, summaryCaption, docFilename);
+            }
         } else {
-            await sendTextMessage(from, msg);
+            await sendTextMessage(rev.tel, summaryCaption);
+        }
+
+        await sendInteractiveButtons(
+            rev.tel,
+            '🧾 Validar Transferencia',
+            `Boleto *${target.codigo}* · ${target.nombre}\n💰 $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN · ${target.asientosTxt}\n📅 ${target.fecha} · ${target.hora12}\n\n¿Confirmas que cayó en la cuenta?`,
+            'La primera que confirme bloquea este botón',
+            [
+                { id: `APPROVE_TRANSF_${target.codigo}`, title: '✅ Aprobar' },
+                { id: `REJECT_TRANSF_${target.codigo}`, title: '❌ Rechazar' }
+            ]
+        );
+    }
+
+    await sendTextMessage(
+        from,
+        `📩 *¡Comprobante recibido, ${target.nombre}!*\n\nYa lo enviamos a nuestro equipo para validar tu transferencia del boleto *${target.codigo}* ($${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN).\n\nEn cuanto quede confirmado recibirás tu *boleto QR oficial* por aquí mismo. ✨`
+    );
+}
+
+async function handleReviewerTransferDecision(from, baseCode, decision) {
+    const reviewer = getReviewerByPhone(from);
+    if (!reviewer) {
+        await sendTextMessage(from, '⚠️ Solo las encargadas autorizadas pueden aprobar o rechazar transferencias.');
+        return;
+    }
+
+    const detail = await getReservationDetailsByCode(baseCode);
+    if (!detail) {
+        await sendTextMessage(from, `ℹ️ El boleto *${baseCode}* ya no está activo o fue cancelado.`);
+        return;
+    }
+
+    const prevAction = transferActionsLog.get(baseCode);
+    const totalMXN = (detail.asientos?.length || 1) * PRECIO_BOLETO;
+    const otherReviewers = getReviewerList().filter(r => r.tel !== reviewer.tel);
+
+    if (detail.estatusPago === 'PAGADO_TRANSF') {
+        const who = prevAction?.por || 'otra encargada';
+        await sendTextMessage(from, `🔒 Este boleto (*${baseCode}*) ya fue *aprobado por ${who}*. No hace falta hacer nada más.`);
+        return;
+    }
+
+    if (decision === 'APPROVE') {
+        await axios.patch(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*`,
+            { estatus_pago: 'PAGADO_TRANSF' },
+            { headers: supaHeaders() }
+        );
+        transferActionsLog.set(baseCode, { action: 'APROBADO', por: reviewer.nombre, timestamp: Date.now() });
+
+        if (detail.tel && !detail.tel.startsWith('LOCAL') && !detail.tel.startsWith('ABORDO')) {
+            const qrUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(baseCode)}`;
+            const caption = `✅ *¡Transferencia Confirmada, ${detail.nombre}!*\nAquí tienes tu pase oficial *MOVEXA* 🙌\n\n🎟️ *Código:* ${baseCode}\n🚐 *Ruta:* ${detail.ruta}\n📅 *Fecha:* ${detail.fecha} (${detail.hora12})\n💺 *Asientos:* ${detail.asientosTxt}\n💳 *Pago:* Transferencia Aprobada\n\nSolo muestra este código QR al abordar. ¡Que tengas un excelente viaje! ✨`;
+            await sendImageMessage(detail.tel, qrUrl, caption);
+        }
+
+        await sendTextMessage(
+            reviewer.tel,
+            `✅ *¡Listo, ${reviewer.nombre}!* Aprobaste el pago de *${baseCode}* (${detail.nombre} · $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN) y ya enviamos su pase QR al pasajero.`
+        );
+
+        for (const other of otherReviewers) {
+            await sendTextMessage(
+                other.tel,
+                `ℹ️ *${reviewer.nombre}* ya aprobó la transferencia del boleto *${baseCode}* (${detail.nombre} · $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN). El pase QR ya fue enviado.`
+            );
         }
         return;
     }
 
-    const msgSinReserva = `¡Claro que sí! 😊 Aquí tienes nuestros datos para pago por transferencia bancaria:\n${DATOS_PAGO}\n\nSi todavía no apartas tu lugar, toca el botón o escríbenos *hola* para elegir tus asientos. 🚐`;
-    if (CLARA_WHATSAPP) {
-        const prefill = encodeURIComponent('Hola, te comparto mi comprobante de pago MOVEXA');
-        await sendCtaUrlButton(
-            from,
-            '💳 Datos de Pago MOVEXA',
-            msgSinReserva,
-            'Enviar comprobante',
-            `https://wa.me/${CLARA_WHATSAPP}?text=${prefill}`
+    if (decision === 'REJECT') {
+        if (prevAction?.action === 'RECHAZADO') {
+            await sendTextMessage(from, `🔒 Este comprobante (*${baseCode}*) ya fue marcado como *rechazado por ${prevAction.por}*.`);
+            return;
+        }
+        transferActionsLog.set(baseCode, { action: 'RECHAZADO', por: reviewer.nombre, timestamp: Date.now() });
+
+        if (detail.tel && !detail.tel.startsWith('LOCAL') && !detail.tel.startsWith('ABORDO')) {
+            await sendTextMessage(
+                detail.tel,
+                `⚠️ *No pudimos validar tu comprobante* del boleto *${baseCode}* (${detail.ruta} · ${detail.fecha} ${detail.hora12}).\n\nPor favor revisa que la imagen sea legible y coincida el monto (*$${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN*), y envíala de nuevo por este chat. Si ya pagaste, con gusto lo revisamos. 🙌`
+            );
+        }
+
+        await sendTextMessage(
+            reviewer.tel,
+            `❌ Marcaste como rechazado el comprobante de *${baseCode}* (${detail.nombre}). Ya le avisamos al pasajero para que lo verifique.`
         );
-    } else {
-        await sendTextMessage(from, msgSinReserva);
+
+        for (const other of otherReviewers) {
+            await sendTextMessage(
+                other.tel,
+                `ℹ️ *${reviewer.nombre}* marcó como rechazado el comprobante del boleto *${baseCode}* (${detail.nombre}). Se pidió al pasajero reenviarlo.`
+            );
+        }
     }
 }
 
@@ -1366,7 +1507,15 @@ app.post('/webhook', async (req, res) => {
                                 urlCambio
                             );
                         }
+                    } else if (actionId.startsWith('APPROVE_TRANSF_')) {
+                        const baseCode = actionId.replace('APPROVE_TRANSF_', '');
+                        await handleReviewerTransferDecision(from, baseCode, 'APPROVE');
+                    } else if (actionId.startsWith('REJECT_TRANSF_')) {
+                        const baseCode = actionId.replace('REJECT_TRANSF_', '');
+                        await handleReviewerTransferDecision(from, baseCode, 'REJECT');
                     }
+                } else if (messageType === 'image' || messageType === 'document') {
+                    await handleIncomingReceipt(from, messageType, message[messageType]);
                 } else if (messageType === 'button') {
                     // Respuestas de botones Quick Reply de plantillas aprobadas de Meta (>24h)
                     const btnPayload = String(message.button?.payload || message.button?.text || '').toLowerCase();
@@ -1408,6 +1557,28 @@ async function sendImageMessage(to, imageUrl, caption) {
         console.log(`✅ Boleto enviado a ${to} exitosamente:`, resp.data);
     } catch (err) {
         console.error('❌ ERROR DETALLADO DESDE META GRAPH API (sendImageMessage):', err.response?.data || err.message);
+    }
+}
+
+async function sendMediaByIdMessage(to, type, mediaId, caption, filename) {
+    try {
+        const mediaPayload = type === 'document'
+            ? { id: mediaId, caption: caption || '', filename: filename || 'comprobante.pdf' }
+            : { id: mediaId, caption: caption || '' };
+
+        const resp = await axios.post(
+            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
+            {
+                messaging_product: 'whatsapp',
+                to: to,
+                type: type,
+                [type]: mediaPayload
+            },
+            { headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
+        );
+        console.log(`✅ Comprobante (${type}) reenviado a ${to}:`, resp.data);
+    } catch (err) {
+        console.error(`❌ ERROR Meta API (sendMediaByIdMessage - ${type}):`, err.response?.data || err.message);
     }
 }
 
