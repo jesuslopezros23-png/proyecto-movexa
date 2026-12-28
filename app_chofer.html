@@ -114,9 +114,18 @@
                 <input type="date" id="dateSelect" onchange="handleDateChange()" class="mt-1.5 w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500">
             </div>
 
-            <div>
-                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horario y Ruta Exacta</label>
-                <select id="tripSelect" onchange="renderManifest()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Ruta / Corrida</label>
+                    <select id="routeSelect" onchange="updateDriverScheduleOptions()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                        <option value="Teziutlán->Puebla">Teziutlán ➔ Puebla</option>
+                        <option value="Puebla->Teziutlán">Puebla ➔ Teziutlán</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horario</label>
+                    <select id="tripSelect" onchange="renderManifest()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+                </div>
             </div>
         </div>
 
@@ -424,10 +433,30 @@
             b1.className = unitNum === 1 ? activeCls : idleCls;
             b2.className = unitNum === 2 ? activeCls : idleCls;
 
-            const tripSelect = document.getElementById('tripSelect');
-            const trips = UNIT_TRIPS[unitNum] || UNIT_TRIPS[1];
-            tripSelect.innerHTML = trips.map((t, i) => `<option value="${i}">${t.label}</option>`).join('');
+            updateDriverScheduleOptions();
+        }
 
+        function updateDriverScheduleOptions() {
+            const routeEl = document.getElementById('routeSelect');
+            const tripSelect = document.getElementById('tripSelect');
+            const trips = UNIT_TRIPS[activeUnit] || UNIT_TRIPS[1];
+            const selectedRoute = routeEl ? routeEl.value : 'Teziutlán->Puebla';
+            const [orig, dest] = selectedRoute.split('->');
+
+            const filtered = trips
+                .map((t, idx) => ({ ...t, idx }))
+                .filter(t => t.origen === orig && t.destino === dest);
+
+            if (filtered.length === 0) {
+                tripSelect.innerHTML = `<option value="0">Sin horarios</option>`;
+            } else {
+                tripSelect.innerHTML = filtered
+                    .map(t => {
+                        const soloHora = (t.label || '').split('·')[0].trim() || t.label;
+                        return `<option value="${t.idx}">${soloHora}</option>`;
+                    })
+                    .join('');
+            }
             renderManifest();
         }
 
