@@ -141,6 +141,10 @@
                 </button>
             </div>
 
+            <button type="button" onclick="openExtraSaleModal()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-extrabold py-2.5 px-3 rounded-2xl transition uppercase tracking-wider text-[11px] flex items-center justify-center gap-1.5">
+                <span>🪑 Boleto Extra / Pasillo (sin asiento · tope 16)</span>
+            </button>
+
             <div id="qrScannerContainer" class="hidden overflow-hidden rounded-2xl border-2 border-blue-500">
                 <div id="reader" class="w-full bg-black"></div>
             </div>
@@ -311,6 +315,57 @@
             <div class="grid grid-cols-2 gap-2 pt-1">
                 <button type="button" onclick="closeQuickSaleModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase">Cancelar</button>
                 <button type="button" onclick="submitQuickSale()" id="btnSubmitQuickSale" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase shadow-lg">Cobrar y Abordar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Boleto Extra / Pasillo (Invisible en mapa del cliente, tope 16 pasajeros) -->
+    <div id="extraSaleModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3.5 my-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                    <p class="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Solo en App del Chofer</p>
+                    <h3 class="text-base font-extrabold text-slate-900">Boleto Extra / Pasillo</h3>
+                </div>
+                <button type="button" onclick="closeExtraSaleModal()" class="text-slate-400 hover:text-slate-700 font-bold text-base px-1.5 py-0.5">✕</button>
+            </div>
+
+            <p class="text-[11px] text-slate-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+                No se muestra en el mapa de clientes. Suma al corte del día y respeta el tope de <b>16 pasajeros</b> por salida.
+            </p>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Cantidad de boletos extra</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="exQty1" onclick="setExtraQty(1)" class="py-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-extrabold">1 extra</button>
+                        <button type="button" id="exQty2" onclick="setExtraQty(2)" class="py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold">2 extras</button>
+                        <button type="button" id="exQty3" onclick="setExtraQty(3)" class="py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold">3 extras</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nombre (opcional)</label>
+                    <input type="text" id="extraName" placeholder="Pasajero Extra" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Parada de Bajada</label>
+                    <select id="extraStopSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-amber-500"></select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Forma de Pago</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="exPayCash" onclick="setExtraPay('EFECTIVO')" class="py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 font-extrabold">💵 Efectivo</button>
+                        <button type="button" id="exPayTransf" onclick="setExtraPay('TRANSFERENCIA')" class="py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold">📲 Transferencia</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="closeExtraSaleModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase">Cancelar</button>
+                <button type="button" onclick="submitExtraSale()" id="btnSubmitExtraSale" class="py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs uppercase shadow-lg">Cobrar Extra</button>
             </div>
         </div>
     </div>
@@ -652,7 +707,7 @@
                 container.innerHTML += `
                     <div onclick="openManualConfirm('${p.codigo}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold font-mono">#${p.asientoNum}</span>
+                            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold font-mono">${p.asientoNum >= 100 ? "E" + (p.asientoNum - 100) : "#" + p.asientoNum}</span>
                             <div>
                                 <p class="font-bold text-slate-900">${p.pasajero}</p>
                                 <p class="text-[10px] text-slate-500">Bajada: <span class="text-slate-700 font-semibold">${p.bajada}</span> · <span class="font-mono">${p.codigo}</span></p>
@@ -923,7 +978,7 @@
             }
 
             const first = matches[0];
-            const seatsList = matches.map(m => `#${m.asientoNum}`).join(', ');
+            const seatsList = matches.map(m => m.asientoNum >= 100 ? `E${m.asientoNum - 100}` : `#${m.asientoNum}`).join(', ');
             document.getElementById('modalSeatBadge').innerText = seatsList;
             document.getElementById('modalPasajero').innerText = first.pasajero;
             document.getElementById('modalAsientos').innerText = `${seatsList} (${matches.length} lugar${matches.length > 1 ? 'es' : ''})`;
@@ -1100,7 +1155,7 @@
             const totalTr = transf.length * 200;
             const totalAll = totalEf + totalTr;
 
-            const lines = boarded.map(r => `• #${r.asientoNum} ${r.pasajero} (${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf' : 'Efectivo'}) - ${r.bajada}`);
+            const lines = boarded.map(r => `• ${r.asientoNum >= 100 ? 'E' + (r.asientoNum - 100) : '#' + r.asientoNum} ${r.pasajero} (${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf' : 'Efectivo'}) - ${r.bajada}`);
             const resumenTexto = `🚐 *REPORTE DE SALIDA - MOVEXA*\n\n• *Unidad:* Urvan #${activeUnit}\n• *Corrida:* ${trip.label}\n• *Fecha:* ${fecha}\n• *Ocupación Abordada:* ${boarded.length} / ${capacity} asientos\n\n💰 *Resumen de Cobro:*\n• Efectivo: ${efectivo.length} pax ($${totalEf.toLocaleString('es-MX')} MXN)\n• Transferencia: ${transf.length} pax ($${totalTr.toLocaleString('es-MX')} MXN)\n• *TOTAL:* $${totalAll.toLocaleString('es-MX')} MXN\n\n📋 *Lista de Abordados:*\n${lines.length ? lines.join('\n') : '(Sin pasajeros abordados)'}`;
             const caption = `🚐 *Corte Urvan #${activeUnit}* · ${trip.label} (${fecha}) · ${boarded.length}/${capacity} pax · Total: *$${totalAll.toLocaleString('es-MX')} MXN*`;
 
@@ -1126,7 +1181,7 @@
                     tbody.innerHTML = boarded.length
                         ? boarded.map(r => `
                             <tr>
-                                <td class="py-1.5 px-2 font-mono font-extrabold text-blue-700">#${r.asientoNum}</td>
+                                <td class="py-1.5 px-2 font-mono font-extrabold text-blue-700">${r.asientoNum >= 100 ? "E" + (r.asientoNum - 100) : "#" + r.asientoNum}</td>
                                 <td class="py-1.5 px-2 font-bold text-slate-900">${r.pasajero}</td>
                                 <td class="py-1.5 px-2 text-slate-600">${r.bajada}</td>
                                 <td class="py-1.5 px-2 text-right font-bold ${r.pago === 'PAGADO_TRANSFERENCIA' ? 'text-blue-700' : 'text-emerald-700'}">${r.pago === 'PAGADO_TRANSFERENCIA' ? 'Transf.' : 'Efectivo'}</td>
@@ -1247,6 +1302,94 @@
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').catch(() => {});
             });
+        }
+
+        let extraQty = 1;
+        let extraPayMethod = 'EFECTIVO';
+
+        function openExtraSaleModal() {
+            const trip = getSelectedTripObject();
+            if (!trip || !trip.code) { alert('Selecciona primero una corrida.'); return; }
+            const stopSel = document.getElementById('extraStopSelect');
+            if (trip.code.startsWith('PUE-TEZ')) {
+                stopSel.innerHTML = `<option value="1">Terminal Teziutlán (Centro)</option><option value="2">Plaza Dorada / Salida Puebla</option>`;
+            } else {
+                stopSel.innerHTML = `<option value="1">Parque Puebla (Calzada Zaragoza)</option><option value="2">Plaza Dorada (Bulevar 5 de Mayo)</option>`;
+            }
+            document.getElementById('extraName').value = '';
+            setExtraQty(1);
+            setExtraPay('EFECTIVO');
+            document.getElementById('extraSaleModal').classList.remove('hidden');
+        }
+
+        function closeExtraSaleModal() {
+            document.getElementById('extraSaleModal').classList.add('hidden');
+        }
+
+        function setExtraQty(qty) {
+            extraQty = qty;
+            [1, 2, 3].forEach(n => {
+                const btn = document.getElementById(`exQty${n}`);
+                if (!btn) return;
+                btn.className = n === qty
+                    ? 'py-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-extrabold'
+                    : 'py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold';
+            });
+        }
+
+        function setExtraPay(method) {
+            extraPayMethod = method === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
+            const cashBtn = document.getElementById('exPayCash');
+            const transBtn = document.getElementById('exPayTransf');
+            if (extraPayMethod === 'EFECTIVO') {
+                cashBtn.className = 'py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 font-extrabold';
+                transBtn.className = 'py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold';
+            } else {
+                transBtn.className = 'py-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold';
+                cashBtn.className = 'py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold';
+            }
+        }
+
+        async function submitExtraSale() {
+            const trip = getSelectedTripObject();
+            const fecha = document.getElementById('dateSelect').value;
+            const nombre = document.getElementById('extraName').value.trim() || 'Pasajero Extra';
+            const paradaId = document.getElementById('extraStopSelect').value;
+            const btn = document.getElementById('btnSubmitExtraSale');
+            const prevTxt = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = 'Guardando...';
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/venta-extra`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        corrida: trip.code,
+                        fecha,
+                        cantidad: extraQty,
+                        nombre,
+                        paradaId,
+                        metodoPago: extraPayMethod
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    alert(data.error || 'No se pudo registrar el boleto extra.');
+                    return;
+                }
+                closeExtraSaleModal();
+                await loadPassengers();
+                const resDiv = document.getElementById('scanResult');
+                resDiv.className = 'p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 text-left space-y-1';
+                resDiv.innerHTML = `<p class="font-extrabold text-sm text-amber-800">✅ Boleto Extra Registrado (${extraPayMethod === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'})</p><p class="text-xs font-mono">Lugar(es): ${data.extras.join(', ')} · $${data.totalMXN} MXN · Total unidad: ${data.totalOcupados}/${data.maxCapacity}</p>`;
+                resDiv.classList.remove('hidden');
+            } catch (_) {
+                alert('Sin conexión con el servidor. Intenta de nuevo en unos segundos.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = prevTxt;
+            }
         }
     </script>
     <!-- Área oculta para generar Hoja de Corte PNG limpia -->

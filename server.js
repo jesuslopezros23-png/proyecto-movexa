@@ -8,6 +8,12 @@ require('dotenv').config();
 const express = require('express');
 const axios = require('axios');
 const QRCode = require('qrcode');
+let sharp = null;
+try {
+    sharp = require('sharp');
+} catch (_) {
+    console.warn('⚠️ sharp no está instalado: /api/boleto-oficial usará respaldo QR simple.');
+}
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
@@ -32,6 +38,12 @@ const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_ID;
 const REMINDER_TEMPLATE_NAME = String(process.env.WHATSAPP_REMINDER_TEMPLATE || '').trim();
 const CLARA_WHATSAPP = formatMexicanPhone(process.env.CLARA_WHATSAPP || '522311804697');
 const MARIANA_WHATSAPP = formatMexicanPhone(process.env.MARIANA_WHATSAPP || '');
+const BOT_WHATSAPP_NUMBER = formatMexicanPhone(process.env.BOT_WHATSAPP_NUMBER || '');
+
+const MAX_CASH_SEATS = 2;
+const TRANSFER_HOLD_MINUTES = 20;
+const MAX_TOTAL_CAPACITY = 16; // Tope incluyendo boletos extra/pasillo
+const receiptsSubmitted = new Set();
 
 // Candado en memoria para evitar doble aprobación/rechazo de un mismo comprobante
 const transferActionsLog = new Map();
@@ -286,7 +298,7 @@ async function getReservationDetailsByCode(baseCode) {
         bajada: first.paradas?.nombre_parada || '',
         estatusPago: first.estatus_pago || 'PENDIENTE',
         asientos,
-        asientosTxt: asientos.map(n => `#${n}`).join(', '),
+        asientosTxt: asientos.map(n => n >= 100 ? `E${n - 100}` : `#${n}`).join(', '),
         tienePendienteEfectivo: rows.some(r => (r.estatus_pago || 'PENDIENTE') === 'PENDIENTE'),
         fechaCreacion: first.fecha_creacion || null
     };
@@ -316,9 +328,13 @@ app.get('/api/asientos', async (req, res) => {
             `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${viaje.id}&select=numero_asiento,estatus_pago,estatus_abordaje`,
             { headers: supaHeaders() }
         );
-        const ocupados = (rResp.data || [])
-            .filter(r => r.estatus_abordaje !== 'CANCELADO' && r.estatus_abordaje !== 'NO_LLEGO')
+        const activosViaje = (rResp.data || [])
+            .filter(r => r.estatus_abordaje !== 'CANCELADO' && r.estatus_abordaje !== 'NO_LLEGO');
+        const ocupados = activosViaje
+            .filter(r => Number(r.numero_asiento) < 100)
             .map(r => r.numero_asiento);
+        const extrasCount = activosViaje.filter(r => Number(r.numero_asiento) >= 100).length;
+        const totalOcupados = ocupados.length + extrasCount;
 
         // Asientos apartados temporalmente por OTROS usuarios
         const prefix = `${fecha}_${scheduleCode}_`;
@@ -330,7 +346,7 @@ app.get('/api/asientos', async (req, res) => {
             }
         }
 
-        return res.json({ ok: true, viajeId: viaje.id, cancelado: viaje.estatus === 'CANCELADO', ocupados, retenidos });
+        return res.json({ ok: true, viajeId: viaje.id, cancelado: viaje.estatus === 'CANCELADO', ocupados, retenidos, extrasCount, totalOcupados, maxCapacity: MAX_TOTAL_CAPACITY });
     } catch (err) {
         console.error('❌ Error en GET /api/asientos:', err.response?.data || err.message);
         return res.status(500).json({ ok: false, error: 'No se pudo consultar disponibilidad' });
@@ -388,6 +404,14 @@ app.post('/api/reservar', async (req, res) => {
 
         const formaPago = String(metodoPago || 'EFECTIVO').toUpperCase() === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
         const fechaViaje = fecha || getTodayMexico();
+        const isOwnerBypass = String(req.headers['x-owner-pin'] || '').trim() === OWNER_PIN;
+
+        if (formaPago === 'EFECTIVO' && !isOwnerBypass && seatList.length > MAX_CASH_SEATS) {
+            return res.status(400).json({
+                ok: false,
+                error: `Para apartar ${MAX_CASH_SEATS + 1} o más asientos pedimos pago por Transferencia para garantizar tus lugares. Si solo tienes efectivo, acude a base o escríbenos por WhatsApp.`
+            });
+        }
 
         // Validar si el número tiene historial de plantones y pidió efectivo
         const telLimpio = formatMexicanPhone(telefono || '') || ('LOCAL-' + Math.floor(100000 + Math.random() * 900000));
@@ -433,6 +457,21 @@ app.post('/api/reservar', async (req, res) => {
             );
         }
 
+        // Candado por teléfono y corrida: evitar que burlen el tope apartando de 1 en 1 en efectivo
+        if (formaPago === 'EFECTIVO' && !isOwnerBypass && pasajeroId) {
+            const existResp = await axios.get(
+                `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${viaje.id}&pasajero_id=eq.${pasajeroId}&estatus_pago=eq.PENDIENTE&estatus_abordaje=eq.NO_ABORDADO&select=id`,
+                { headers: supaHeaders() }
+            );
+            const yaPendientes = (existResp.data || []).length;
+            if (yaPendientes + seatList.length > MAX_CASH_SEATS) {
+                return res.status(400).json({
+                    ok: false,
+                    error: `Ya tienes ${yaPendientes} asiento(s) apartado(s) en efectivo en esta corrida. Para sumar más lugares elige pago por Transferencia.`
+                });
+            }
+        }
+
         const codigoBase = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
         const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
         const stopName = resolveStopName(corridaInfo, paradaId);
@@ -471,12 +510,12 @@ app.post('/api/reservar', async (req, res) => {
 
         const totalMXN = seatList.length * PRECIO_BOLETO;
 
-        // Si eligió transferencia, NO enviamos el QR aún; pedimos enviar el comprobante en este mismo chat
+        // Si eligió transferencia, NO enviamos el QR aún; mandamos instrucciones + botón para enviar comprobante
         if (formaPago === 'TRANSFERENCIA') {
             if (telefono && WHATSAPP_TOKEN && PHONE_NUMBER_ID && !telLimpio.startsWith('LOCAL')) {
                 const seatsTxt = seatList.map(n => `#${n}`).join(', ');
                 const msg = `¡Hola, *${nombre.trim()}*! 👋 Ya apartamos tus lugares temporalmente:\n\n🎟️ *Código (ponlo en el concepto):* ${codigoBase}\n🚐 *Ruta:* ${corridaInfo.label}\n📅 *Fecha:* ${fechaViaje}\n💺 *Asientos:* ${seatsTxt}\n💰 *Total:* $${totalMXN.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN\n${DATOS_PAGO}\n\nEn cuanto validemos tu comprobante, te enviaremos tu *boleto QR oficial* por aquí. 🙌`;
-                const msgConInstruccion = `${msg}\n\n📸 *Solo envía la foto o PDF de tu comprobante aquí mismo en este chat* y en cuanto nuestro equipo lo valide recibirás tu pase QR oficial.`;
+                const msgConInstruccion = `${msg}\n\n⏰ *Tienes ${TRANSFER_HOLD_MINUTES} minutos* para enviar la foto o PDF de tu comprobante *aquí mismo en este chat*; si no llega a tiempo, los asientos se liberan automáticamente.`;
                 await sendTextMessage(telLimpio, `⏳ *Apartado Pendiente de Pago - MOVEXA*\n\n${msgConInstruccion}`);
             }
             return res.json({
@@ -581,6 +620,93 @@ app.post('/api/venta-rapida', async (req, res) => {
     }
 });
 
+// Venta de boleto EXTRA / pasillo (solo desde App del Chofer, invisible en el mapa de clientes)
+app.post('/api/venta-extra', async (req, res) => {
+    try {
+        const { corrida, fecha, cantidad, nombre, paradaId, metodoPago } = req.body;
+        const qty = Math.max(1, Math.min(5, Number(cantidad) || 1));
+        if (!corrida) {
+            return res.status(400).json({ ok: false, error: 'Selecciona la corrida.' });
+        }
+
+        const fechaViaje = fecha || getTodayMexico();
+        const formaPago = String(metodoPago || 'EFECTIVO').toUpperCase() === 'TRANSFERENCIA'
+            ? 'PAGADO_TRANSF'
+            : 'PAGADO_EFECTIVO';
+        const nombrePasajero = (nombre || '').trim() || 'Pasajero Extra';
+
+        const viaje = await getOrCreateViaje(corrida, fechaViaje);
+        const occResp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?viaje_id=eq.${viaje.id}&select=numero_asiento,estatus_abordaje`,
+            { headers: supaHeaders() }
+        );
+        const activos = (occResp.data || []).filter(r => r.estatus_abordaje !== 'CANCELADO' && r.estatus_abordaje !== 'NO_LLEGO');
+        if (activos.length + qty > MAX_TOTAL_CAPACITY) {
+            const disponiblesExtra = Math.max(0, MAX_TOTAL_CAPACITY - activos.length);
+            return res.status(409).json({
+                ok: false,
+                error: `La unidad tiene tope de ${MAX_TOTAL_CAPACITY} pasajeros en total (actualmente ${activos.length}). Solo caben ${disponiblesExtra} extra(s).`
+            });
+        }
+
+        const usedExtras = new Set(activos.map(r => Number(r.numero_asiento)).filter(n => n >= 100));
+        const assignedExtras = [];
+        let candidate = 101;
+        while (assignedExtras.length < qty && candidate <= 150) {
+            if (!usedExtras.has(candidate)) {
+                assignedExtras.push(candidate);
+                usedExtras.add(candidate);
+            }
+            candidate++;
+        }
+
+        const insPas = await axios.post(
+            `${SUPABASE_BASE}/rest/v1/pasajeros`,
+            { nombre: nombrePasajero, telefono: 'EXTRA-' + Math.floor(100000 + Math.random() * 900000), whatsapp_id: null },
+            { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+        );
+        const pasajeroId = insPas.data[0].id;
+
+        const codigoBase = 'MOVEXA-' + Math.floor(100000 + Math.random() * 900000);
+        const corridaInfo = CORRIDA_MAP[corrida] || { label: corrida };
+        const stopName = resolveStopName(corridaInfo, paradaId);
+        const realStopId = await resolveStopId(stopName);
+
+        for (let i = 0; i < assignedExtras.length; i++) {
+            const num = assignedExtras[i];
+            const codigoFila = i === 0 ? codigoBase : `${codigoBase}-E${num - 100}`;
+            await axios.post(
+                `${SUPABASE_BASE}/rest/v1/reservaciones`,
+                {
+                    codigo_reserva: codigoFila,
+                    viaje_id: viaje.id,
+                    pasajero_id: pasajeroId,
+                    numero_asiento: num,
+                    parada_descenso_id: realStopId,
+                    codigo_qr_token: codigoBase,
+                    estatus_pago: formaPago,
+                    estatus_abordaje: 'ABORDADO'
+                },
+                { headers: supaHeaders({ 'Prefer': 'return=representation' }) }
+            );
+        }
+
+        const labels = assignedExtras.map(n => `E${n - 100}`);
+        return res.json({
+            ok: true,
+            codigo: codigoBase,
+            extras: labels,
+            totalOcupados: activos.length + assignedExtras.length,
+            maxCapacity: MAX_TOTAL_CAPACITY,
+            metodoPago: formaPago,
+            totalMXN: assignedExtras.length * PRECIO_BOLETO
+        });
+    } catch (err) {
+        console.error('❌ Error en POST /api/venta-extra:', err.response?.data || err.message);
+        return res.status(500).json({ ok: false, error: 'Error al registrar boleto extra.' });
+    }
+});
+
 // Recibir la imagen estética del boleto completo y enviarla a WhatsApp
 app.post('/api/enviar-boleto-wa', async (req, res) => {
     try {
@@ -659,7 +785,7 @@ app.get('/api/reservaciones', async (req, res) => {
                     destino: c.destino,
                     unidadId: v.unidad_id || 1,
                     asientoNum: r.numero_asiento,
-                    asiento: `#${r.numero_asiento}`,
+                    asiento: Number(r.numero_asiento) >= 100 ? `E${Number(r.numero_asiento) - 100}` : `#${r.numero_asiento}`,
                     bajada: r.paradas?.nombre_parada || 'Parque Puebla',
                     pago: rawPago,
                     metodoPago,
@@ -764,7 +890,7 @@ app.post('/api/aprobar-transferencia', async (req, res) => {
         const qrDataUrl = await QRCode.toDataURL(baseCode, { width: 220, margin: 1 });
 
         if (!skipWa && tel && !tel.startsWith('LOCAL') && !tel.startsWith('ABORDO') && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
-            const qrUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(baseCode)}`;
+            const qrUrl = `https://proyecto-movexa.onrender.com/api/boleto-oficial/${encodeURIComponent(baseCode)}`;
             const caption = `✅ *¡Transferencia Confirmada, ${pasajero}!*\nAquí tienes tu pase oficial *MOVEXA* 🙌\n\n🎟️ *Código:* ${baseCode}\n🚐 *Ruta:* ${origen} ➔ ${destino}\n📅 *Fecha:* ${fecha} (${h12})\n💺 *Asientos:* ${seatsTxt}\n💳 *Pago:* Transferencia Aprobada\n\nSolo muestra este código QR al abordar. ¡Que tengas un excelente viaje! ✨`;
             await sendImageMessage(tel, qrUrl, caption);
         }
@@ -1038,6 +1164,29 @@ app.delete('/api/reservaciones', async (req, res) => {
     }
 });
 
+// Redirección permanente para el QR impreso en tarjetas de presentación
+app.get('/bot', (req, res) => {
+    const targetNum = BOT_WHATSAPP_NUMBER || CLARA_WHATSAPP;
+    if (!targetNum) {
+        return res.status(503).send('Falta configurar BOT_WHATSAPP_NUMBER en Render.');
+    }
+    const text = encodeURIComponent('Hola');
+    return res.redirect(302, `https://wa.me/${targetNum}?text=${text}`);
+});
+
+// QR en alta resolución listo para imprimir en tarjetas (apunta al enlace permanente /bot)
+app.get('/api/qr-bot', async (req, res) => {
+    try {
+        const botUrl = 'https://proyecto-movexa.onrender.com/bot';
+        const pngBuffer = await QRCode.toBuffer(botUrl, { width: 800, margin: 2 });
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        return res.send(pngBuffer);
+    } catch (err) {
+        return res.status(500).send('Error generando QR del bot');
+    }
+});
+
 app.get('/api/qr/:codigo', async (req, res) => {
     try {
         const codigo = req.params.codigo;
@@ -1047,6 +1196,143 @@ app.get('/api/qr/:codigo', async (req, res) => {
         return res.send(pngBuffer);
     } catch (err) {
         return res.status(500).send('Error generando QR');
+    }
+});
+
+function escapeXml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+function buildTicketSvg(detail, qrDataUrl) {
+    const isFromPuebla = String(detail.origen || '').toLowerCase().includes('puebla');
+    const fromCode = isFromPuebla ? 'PUE' : 'TEZ';
+    const fromCity = isFromPuebla ? 'Puebla' : 'Teziutlán';
+    const toCode = isFromPuebla ? 'TEZ' : 'PUE';
+    const toCity = isFromPuebla ? 'Teziutlán' : 'Puebla';
+    const seatsTxt = detail.asientosTxt || '#1';
+    const totalCount = detail.asientos?.length || 1;
+    const totalMXN = (totalCount * PRECIO_BOLETO).toLocaleString('es-MX', { minimumFractionDigits: 2 });
+    const pasajero = String(detail.nombre || 'Pasajero').slice(0, 28);
+    const bajada = String(detail.bajada || 'Terminal / Base').slice(0, 26);
+    const fecha = detail.fecha || getTodayMexico();
+    const hora = detail.hora12 || '—';
+    const pagoLabel = detail.estatusPago === 'PAGADO_TRANSF' ? 'TRANSFERENCIA APROBADA' : 'PAGO EN EFECTIVO AL ABORDAR';
+    const badgeColor = detail.estatusPago === 'PAGADO_TRANSF' ? '#10b981' : '#f59e0b';
+    const badgeText = detail.estatusPago === 'PAGADO_TRANSF' ? 'CONFIRMADO' : 'APARTADO';
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="720" height="1040" viewBox="0 0 720 1040" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif; }
+      .mono { font-family: DejaVu Sans Mono, Liberation Mono, Courier New, monospace; }
+    </style>
+  </defs>
+
+  <!-- Fondo azul redondeado -->
+  <rect x="0" y="0" width="720" height="1040" rx="36" fill="url(#bgGrad)"/>
+
+  <!-- Header MOVEXA -->
+  <text x="52" y="72" class="sans" font-size="34" font-weight="800" fill="#ffffff" letter-spacing="2">MOVEXA</text>
+  <text x="216" y="70" class="sans" font-size="18" font-weight="600" fill="#bae6fd">· Pase Oficial</text>
+  <rect x="506" y="40" width="162" height="44" rx="22" fill="${badgeColor}"/>
+  <text x="587" y="69" class="sans" font-size="16" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="1">${badgeText}</text>
+
+  <!-- Tarjeta blanca interior -->
+  <rect x="40" y="108" width="640" height="888" rx="32" fill="#ffffff"/>
+
+  <!-- Fila 1: Pasajero y Asientos -->
+  <text x="82" y="156" class="sans" font-size="15" font-weight="700" fill="#94a3b8" letter-spacing="1">PASAJERO</text>
+  <text x="82" y="194" class="sans" font-size="28" font-weight="800" fill="#0f172a">${escapeXml(pasajero)}</text>
+
+  <text x="638" y="156" class="sans" font-size="15" font-weight="700" fill="#94a3b8" text-anchor="end" letter-spacing="1">ASIENTOS</text>
+  <text x="638" y="196" class="mono" font-size="30" font-weight="700" fill="#2563eb" text-anchor="end">${escapeXml(seatsTxt)}</text>
+
+  <!-- Separador sutil -->
+  <line x1="72" y1="226" x2="648" y2="226" stroke="#f1f5f9" stroke-width="2"/>
+
+  <!-- Banda de ruta -->
+  <rect x="40" y="228" width="640" height="148" fill="#f8fafc"/>
+  <text x="82" y="270" class="sans" font-size="15" font-weight="700" fill="#94a3b8" letter-spacing="1">ORIGEN</text>
+  <text x="82" y="320" class="sans" font-size="46" font-weight="800" fill="#0f172a">${fromCode}</text>
+  <text x="82" y="352" class="sans" font-size="20" font-weight="600" fill="#64748b">${fromCity}</text>
+
+  <line x1="230" y1="304" x2="490" y2="304" stroke="#93c5fd" stroke-width="4" stroke-dasharray="10,10"/>
+  <circle cx="360" cy="304" r="24" fill="#2563eb"/>
+  <text x="360" y="311" class="sans" font-size="22" font-weight="800" fill="#ffffff" text-anchor="middle">&#10148;</text>
+
+  <text x="638" y="270" class="sans" font-size="15" font-weight="700" fill="#94a3b8" text-anchor="end" letter-spacing="1">DESTINO</text>
+  <text x="638" y="320" class="sans" font-size="46" font-weight="800" fill="#0f172a" text-anchor="end">${toCode}</text>
+  <text x="638" y="352" class="sans" font-size="20" font-weight="600" fill="#64748b" text-anchor="end">${toCity}</text>
+
+  <line x1="40" y1="376" x2="680" y2="376" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Grid 2x2 de detalles -->
+  <text x="82" y="422" class="sans" font-size="14" font-weight="700" fill="#94a3b8" letter-spacing="1">FECHA</text>
+  <text x="82" y="454" class="sans" font-size="24" font-weight="800" fill="#0f172a">${escapeXml(fecha)}</text>
+
+  <text x="638" y="422" class="sans" font-size="14" font-weight="700" fill="#94a3b8" text-anchor="end" letter-spacing="1">SALIDA</text>
+  <text x="638" y="454" class="sans" font-size="24" font-weight="800" fill="#0f172a" text-anchor="end">${escapeXml(hora)}</text>
+
+  <text x="82" y="508" class="sans" font-size="14" font-weight="700" fill="#94a3b8" letter-spacing="1">BAJADA</text>
+  <text x="82" y="540" class="sans" font-size="22" font-weight="700" fill="#1e293b">${escapeXml(bajada)}</text>
+
+  <text x="638" y="508" class="sans" font-size="14" font-weight="700" fill="#94a3b8" text-anchor="end" letter-spacing="1">TOTAL (${totalCount})</text>
+  <text x="638" y="540" class="mono" font-size="24" font-weight="700" fill="#059669" text-anchor="end">$${escapeXml(totalMXN)} MXN</text>
+
+  <!-- Línea de corte con muescas -->
+  <line x1="76" y1="588" x2="644" y2="588" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="10,10"/>
+  <circle cx="40" cy="588" r="22" fill="#1d4ed8"/>
+  <circle cx="680" cy="588" r="22" fill="#1d4ed8"/>
+
+  <!-- Contenedor QR -->
+  <rect x="208" y="618" width="304" height="304" rx="20" fill="#ffffff" stroke="#e2e8f0" stroke-width="3"/>
+  <image x="220" y="630" width="280" height="280" href="${qrDataUrl}"/>
+
+  <!-- Código y estatus -->
+  <text x="360" y="956" class="mono" font-size="24" font-weight="700" fill="#0f172a" text-anchor="middle" letter-spacing="2">${escapeXml(detail.codigo)}</text>
+  <text x="360" y="982" class="sans" font-size="15" font-weight="700" fill="#475569" text-anchor="middle">${escapeXml(pagoLabel)} · Muestra este pase al abordar</text>
+</svg>`;
+}
+
+// Boleto digital completo generado en servidor (para envíos automáticos al aprobar transferencia)
+app.get('/api/boleto-oficial/:codigo', async (req, res) => {
+    try {
+        const codigo = String(req.params.codigo || '').trim().toUpperCase();
+        const qrDataUrl = await QRCode.toDataURL(codigo, { width: 320, margin: 1 });
+
+        if (!sharp) {
+            const pngBuffer = await QRCode.toBuffer(codigo, { width: 360, margin: 2 });
+            res.setHeader('Content-Type', 'image/png');
+            return res.send(pngBuffer);
+        }
+
+        const detail = await getReservationDetailsByCode(codigo);
+        if (!detail) {
+            const pngBuffer = await QRCode.toBuffer(codigo, { width: 360, margin: 2 });
+            res.setHeader('Content-Type', 'image/png');
+            return res.send(pngBuffer);
+        }
+
+        const svg = buildTicketSvg(detail, qrDataUrl);
+        const pngBuffer = await sharp(Buffer.from(svg)).png().toBuffer();
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.send(pngBuffer);
+    } catch (err) {
+        console.error('❌ Error en GET /api/boleto-oficial/:codigo:', err.message);
+        const fallback = await QRCode.toBuffer(String(req.params.codigo || 'MOVEXA'), { width: 360, margin: 2 });
+        res.setHeader('Content-Type', 'image/png');
+        return res.send(fallback);
     }
 });
 
@@ -1197,6 +1483,8 @@ async function handleIncomingReceipt(from, messageType, mediaObj) {
         return;
     }
 
+    receiptsSubmitted.add(target.codigo);
+
     if (target.estatusPago === 'PAGADO_TRANSF') {
         await sendTextMessage(
             from,
@@ -1280,7 +1568,7 @@ async function handleReviewerTransferDecision(from, baseCode, decision) {
         transferActionsLog.set(baseCode, { action: 'APROBADO', por: reviewer.nombre, timestamp: Date.now() });
 
         if (detail.tel && !detail.tel.startsWith('LOCAL') && !detail.tel.startsWith('ABORDO')) {
-            const qrUrl = `https://proyecto-movexa.onrender.com/api/qr/${encodeURIComponent(baseCode)}`;
+            const qrUrl = `https://proyecto-movexa.onrender.com/api/boleto-oficial/${encodeURIComponent(baseCode)}`;
             const caption = `✅ *¡Transferencia Confirmada, ${detail.nombre}!*\nAquí tienes tu pase oficial *MOVEXA* 🙌\n\n🎟️ *Código:* ${baseCode}\n🚐 *Ruta:* ${detail.ruta}\n📅 *Fecha:* ${detail.fecha} (${detail.hora12})\n💺 *Asientos:* ${detail.asientosTxt}\n💳 *Pago:* Transferencia Aprobada\n\nSolo muestra este código QR al abordar. ¡Que tengas un excelente viaje! ✨`;
             await sendImageMessage(detail.tel, qrUrl, caption);
         }
@@ -1890,7 +2178,49 @@ async function checkAndSendTripReminders() {
     }
 }
 
+async function cleanExpiredPendingTransfers() {
+    try {
+        const cutoffMs = Date.now() - TRANSFER_HOLD_MINUTES * 60 * 1000;
+        const resp = await axios.get(
+            `${SUPABASE_BASE}/rest/v1/reservaciones?estatus_pago=eq.PENDIENTE_TRANSF&estatus_abordaje=eq.NO_ABORDADO&select=codigo_reserva,fecha_creacion,pasajeros(nombre,whatsapp_id,telefono)`,
+            { headers: supaHeaders() }
+        );
+        const rows = resp.data || [];
+        const toExpire = new Map();
+        for (const r of rows) {
+            const baseCode = String(r.codigo_reserva || '').split('-').slice(0, 2).join('-');
+            if (!baseCode || receiptsSubmitted.has(baseCode)) continue;
+            const createdMs = r.fecha_creacion ? new Date(r.fecha_creacion).getTime() : 0;
+            if (createdMs && createdMs <= cutoffMs) {
+                if (!toExpire.has(baseCode)) {
+                    toExpire.set(baseCode, {
+                        nombre: r.pasajeros?.nombre || 'Pasajero',
+                        tel: formatMexicanPhone(r.pasajeros?.whatsapp_id || r.pasajeros?.telefono || '')
+                    });
+                }
+            }
+        }
+
+        for (const [baseCode, info] of toExpire.entries()) {
+            await axios.delete(
+                `${SUPABASE_BASE}/rest/v1/reservaciones?codigo_reserva=like.${encodeURIComponent(baseCode)}*`,
+                { headers: supaHeaders() }
+            );
+            console.log(`⏰ Apartado por transferencia expirado y liberado: ${baseCode}`);
+            if (info.tel && !info.tel.startsWith('LOCAL') && !info.tel.startsWith('ABORDO') && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+                await sendTextMessage(
+                    info.tel,
+                    `⏰ *Apartado expirado (${baseCode})*\n\nHola, ${info.nombre}. Como no recibimos tu comprobante en ${TRANSFER_HOLD_MINUTES} minutos, liberamos tus lugares para otros pasajeros.\n\nSi aún deseas viajar, escribe *hola* y con gusto te ayudamos a apartar de nuevo. 🚐`
+                );
+            }
+        }
+    } catch (err) {
+        console.error('⚠️ Error limpiando transferencias expiradas:', err.message);
+    }
+}
+
 setInterval(checkAndSendTripReminders, 60 * 1000);
+setInterval(cleanExpiredPendingTransfers, 60 * 1000);
 
 app.listen(PORT, () => {
     console.log(`🚀 Servidor Webhook de MOVEXA listo en puerto ${PORT}`);
