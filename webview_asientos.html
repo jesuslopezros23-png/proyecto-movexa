@@ -6,7 +6,7 @@
     <title>MOVEXA - Reserva tu Viaje</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -14,6 +14,7 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        brand: ['"Montserrat"', '"Plus Jakarta Sans"', 'sans-serif'],
                         mono: ['"JetBrains Mono"', 'monospace']
                     }
                 }
@@ -66,13 +67,14 @@
         <div class="max-w-md mx-auto flex items-center justify-between">
             <div class="flex items-center gap-2.5">
                 <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-white" viewBox="0 0 36 36" fill="none">
-                        <rect x="2" y="6" width="32" height="24" rx="8" stroke="currentColor" stroke-width="2.4"/>
-                        <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <svg class="w-6 h-6 text-white" viewBox="0 0 100 84" fill="currentColor" aria-label="Logo MOVEXA">
+                        <polygon points="18,4 50,36 82,4 98,20 50,68 2,20"/>
+                        <polygon points="2,30 28,56 28,80 2,80"/>
+                        <polygon points="98,30 72,56 72,80 98,80"/>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl font-extrabold tracking-wider leading-none">MOVEXA</h1>
+                    <h1 class="font-brand text-xl font-semibold tracking-[0.2em] leading-none">MOVEXA</h1>
                     <p class="text-[11px] text-sky-100 font-medium mt-0.5">Teziutlán ↔ Puebla · Express</p>
                 </div>
             </div>
@@ -303,7 +305,8 @@
             <div id="ticketCaptureArea" class="rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-b from-blue-700 to-blue-800 p-4 space-y-3">
                 <div class="flex items-center justify-between text-white px-1">
                     <div class="flex items-center gap-2">
-                        <span class="font-extrabold tracking-wider text-sm">MOVEXA</span>
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 100 84" fill="currentColor" aria-label="MOVEXA"><polygon points="18,4 50,36 82,4 98,20 50,68 2,20"/><polygon points="2,30 28,56 28,80 2,80"/><polygon points="98,30 72,56 72,80 98,80"/></svg>
+                        <span class="font-brand font-semibold tracking-[0.2em] text-sm">MOVEXA</span>
                         <span class="text-[10px] text-sky-200 font-semibold">· Pase Oficial</span>
                     </div>
                     <div class="text-[11px] bg-white/20 px-3 py-1 rounded-full font-bold" style="line-height: 1.2;">Confirmado</div>

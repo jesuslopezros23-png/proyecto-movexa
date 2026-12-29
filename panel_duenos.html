@@ -6,7 +6,7 @@
     <title>MOVEXA - Panel de Dueños</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script>
@@ -15,6 +15,7 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        brand: ['"Montserrat"', '"Plus Jakarta Sans"', 'sans-serif'],
                         mono: ['"JetBrains Mono"', 'monospace']
                     }
                 }
@@ -44,7 +45,7 @@
     <div id="ownerPinOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-800 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-blue-700/25">
-                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <svg class="w-8 h-8 text-white" viewBox="0 0 100 84" fill="currentColor" aria-label="Logo MOVEXA"><polygon points="18,4 50,36 82,4 98,20 50,68 2,20"/><polygon points="2,30 28,56 28,80 2,80"/><polygon points="98,30 72,56 72,80 98,80"/></svg>
             </div>
             <div>
                 <h2 class="text-xl font-extrabold text-slate-900">Panel de Dueños y Base</h2>
@@ -145,14 +146,15 @@
         <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                    <svg class="w-6 h-6 text-white" viewBox="0 0 36 36" fill="none">
-                        <rect x="2" y="6" width="32" height="24" rx="8" stroke="currentColor" stroke-width="2.4"/>
-                        <path d="M9 22L13 13L18 19L23 13L27 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <svg class="w-6 h-6 text-white" viewBox="0 0 100 84" fill="currentColor" aria-label="Logo MOVEXA">
+                        <polygon points="18,4 50,36 82,4 98,20 50,68 2,20"/>
+                        <polygon points="2,30 28,56 28,80 2,80"/>
+                        <polygon points="98,30 72,56 72,80 98,80"/>
                     </svg>
                 </div>
                 <div>
                     <div class="flex items-center gap-2.5">
-                        <h1 class="text-2xl font-extrabold tracking-wider">MOVEXA</h1>
+                        <h1 class="font-brand text-2xl font-semibold tracking-[0.2em]">MOVEXA</h1>
                         <span class="bg-white/15 border border-white/25 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Panel de Dueños</span>
                     </div>
                     <p class="text-xs text-sky-100 mt-0.5">Corte diario por fecha · Ingresos, Transferencias y Cambios</p>
@@ -243,6 +245,11 @@
                     <div class="w-full md:w-auto">
                         <select id="scheduleFilterU1" onchange="renderUnitTable(1)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 w-full">
                             <option value="ALL">Todas las Corridas de Nissan</option>
+                            <option value="05:00 AM (Puebla">05:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 AM (Teziutlán">08:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="11:00 AM (Puebla">11:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="05:00 PM (Puebla">05:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 PM (Teziutlán">08:00 PM | Teziutlán ➔ Puebla</option>
                         </select>
                     </div>
                 </div>
@@ -262,9 +269,9 @@
                         <tbody id="manifestTableBodyU1" class="divide-y divide-slate-100 text-slate-700"></tbody>
                     </table>
                 </div>
-                <div class="pt-3 border-t border-slate-100">
-                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Control de Salidas del Día (Cancelar si no viaja)</p>
-                    <div id="tripsControlU1" class="flex flex-wrap gap-3"></div>
+                <div class="pt-2 border-t border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Control de Salidas (Cancelar si no viaja)</p>
+                    <div id="tripsControlU1" class="flex flex-wrap gap-2"></div>
                 </div>
             </div>
         </div>
@@ -291,6 +298,11 @@
                     <div class="w-full md:w-auto">
                         <select id="scheduleFilterU2" onchange="renderUnitTable(2)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 w-full">
                             <option value="ALL">Todas las Corridas de Toyota</option>
+                            <option value="05:00 AM (Teziutlán">05:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="08:00 AM (Puebla">08:00 AM | Puebla ➔ Teziutlán</option>
+                            <option value="11:00 AM (Teziutlán">11:00 AM | Teziutlán ➔ Puebla</option>
+                            <option value="02:00 PM (Puebla">02:00 PM | Puebla ➔ Teziutlán</option>
+                            <option value="08:00 PM (Puebla">08:00 PM | Puebla ➔ Teziutlán</option>
                         </select>
                     </div>
                 </div>
@@ -310,9 +322,9 @@
                         <tbody id="manifestTableBodyU2" class="divide-y divide-slate-100 text-slate-700"></tbody>
                     </table>
                 </div>
-                <div class="pt-3 border-t border-slate-100">
-                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Control de Salidas del Día (Cancelar si no viaja)</p>
-                    <div id="tripsControlU2" class="flex flex-wrap gap-3"></div>
+                <div class="pt-2 border-t border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Control de Salidas (Cancelar si no viaja)</p>
+                    <div id="tripsControlU2" class="flex flex-wrap gap-2"></div>
                 </div>
             </div>
         </div>
@@ -324,7 +336,8 @@
         <div id="ticketCaptureArea" class="rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-b from-blue-700 to-blue-800 p-4 space-y-3">
             <div class="flex items-center justify-between text-white px-1">
                 <div class="flex items-center gap-2">
-                    <span class="font-extrabold tracking-wider text-sm">MOVEXA</span>
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 100 84" fill="currentColor" aria-label="MOVEXA"><polygon points="18,4 50,36 82,4 98,20 50,68 2,20"/><polygon points="2,30 28,56 28,80 2,80"/><polygon points="98,30 72,56 72,80 98,80"/></svg>
+                    <span class="font-brand font-semibold tracking-[0.2em] text-sm">MOVEXA</span>
                     <span class="text-[10px] text-sky-200 font-semibold">· Pase Oficial</span>
                 </div>
                 <div class="text-[11px] bg-white/20 px-3 py-1 rounded-full font-bold" style="line-height: 1.2;">Transferencia Confirmada</div>
